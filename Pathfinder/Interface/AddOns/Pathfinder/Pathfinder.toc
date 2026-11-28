@@ -173,9 +173,9 @@ Modules\QuestieProfiler.lua
 Compat\Compat.lua
 Compat\Corrections.lua
 Compat\FactionId.lua
+Compat\UiMapData.lua
 Compat\HBD.lua
 Compat\QuestReward.lua
 Compat\QuestTag.lua
-Compat\UiMapData.lua
 Modules\ContinentLoader.lua
 Questie.lua
