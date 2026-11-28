@@ -8,7 +8,11 @@ local C_Timer = QuestieCompat.C_Timer
 local coStatus, coResume, coCreate = coroutine.status, coroutine.resume, coroutine.create
 local lType = type
 -- local cTimer = C_Timer
-local newTicker = C_Timer.NewTicker
+local function newTicker(delay, callback, iterations)
+    local timer = QuestieCompat.C_Timer or C_Timer
+    if not timer or not timer.NewTicker then return { Cancel = function() end } end
+    return timer.NewTicker(delay, callback, iterations)
+end
 
 
 ---Thread a function, callback function is called when the thread is done.
