@@ -8,9 +8,6 @@
 
 ## ---- Shared libraries (Questie's Ace3, CallbackHandler, LibStub, HBD) ----
 embeds.xml
-Libs\HereBeDragons\HereBeDragons-2.0.lua
-Libs\HereBeDragons\HereBeDragons-Pins-2.0.lua
-Libs\HereBeDragons\HereBeDragons-Migrate.lua
 ## ---- Leatrix Maps (map enhancements; pins parented to WorldMapDetailFrame) ----
 Leatrix_Maps\Leatrix_Maps_Locale.lua
 Leatrix_Maps\Leatrix_Maps.xml
