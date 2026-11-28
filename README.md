@@ -35,9 +35,53 @@ Running these as detached entities introduces severe architectural friction:
 
 ## ■ Architectural Subsystems
 
-<p align="center">
-  <img src="assets/architecture.svg" alt="Pathfinder Architecture Subsystems" width="100%">
-</p>
+```
+┌─────────────────────────────────┐
+│         PATHFINDER CORE         │
+│     [ Unified Addon Engine ]    │
+└────────────────┬────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────┐
+│        MAP CANVAS ENGINE        │
+│         (Leatrix Maps)          │
+├─────────────────────────────────┤
+│ • Smooth Mousewheel Zoom        │
+│ • Windowed Scaling & Fluid Pan  │
+│ • Fog of War Auto-Reveal        │
+│ • High-Precision Coordinates    │
+└────────────────┬────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────┐
+│       QUEST INTELLIGENCE        │
+│        (Questie Engine)         │
+├─────────────────────────────────┤
+│ • Complete WotLK Database Index │
+│ • Objective Pins & Markers      │
+│ • Zero-GC Frame Recycling       │
+│ • Purged 71MB Redundant Bloat   │
+└────────────────┬────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────┐
+│     TACTICAL GUIDANCE (HUD)     │
+│         (TomTom Engine)         │
+├─────────────────────────────────┤
+│ • Responsive Crazy Arrow 3D HUD │
+│ • Exact /way Coordinate Engine  │
+│ • Dynamic Distance Interpolator │
+│ • Proximity Audio Ping Alerts   │
+└────────────────┬────────────────┘
+                 │
+                 ▼
+┌─────────────────────────────────┐
+│       DIRECT EVENT BRIDGE       │
+│  Left-Click WorldMap Quest Pin  │
+│               ==>               │
+│    Instantly Sets Crazy Arrow   │
+└─────────────────────────────────┘
+```
 
 ### 1. Map Canvas Engine
 - **Seamless Zoom & Pan:** Smooth mousewheel zooming and drag-to-pan directly integrated with the world map frame.
