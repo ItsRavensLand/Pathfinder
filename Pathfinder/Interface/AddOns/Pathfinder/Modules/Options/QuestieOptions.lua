@@ -39,7 +39,7 @@ function QuestieOptions:Initialize()
     safeYield()
 
     LibStub("AceConfig-3.0"):RegisterOptionsTable("Questie", optionsTable)
-    AceConfigDialog:AddToBlizOptions("Questie", "Questie");
+    pcall(AceConfigDialog.AddToBlizOptions, AceConfigDialog, "Questie", "Questie");
 
     safeYield()
 
