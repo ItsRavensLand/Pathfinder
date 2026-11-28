@@ -78,12 +78,16 @@ end
 
 -- Open the configuration window
 function QuestieOptions:OpenConfigWindow()
-    if not QuestieConfigFrame:IsShown() then
-        PlaySound(882)
-        -- AceConfigDialog:Open("Questie", QuestieConfigFrame)
-        QuestieConfigFrame:Show()
-    else
-        QuestieConfigFrame:Hide()
+    if not QuestieConfigFrame then
+        QuestieOptions:Initialize()
+    end
+    if QuestieConfigFrame then
+        if not QuestieConfigFrame:IsShown() then
+            PlaySound(882)
+            QuestieConfigFrame:Show()
+        else
+            QuestieConfigFrame:Hide()
+        end
     end
 end
 
