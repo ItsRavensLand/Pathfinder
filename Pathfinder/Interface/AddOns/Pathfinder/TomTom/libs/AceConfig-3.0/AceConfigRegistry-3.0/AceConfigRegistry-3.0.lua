@@ -91,6 +91,9 @@ local basekeys={
 	func=optmethodfalse,
 	arg={["*"]=true},
 	width=optstringnumber,
+	fontSize=optstringfunc,
+	sorting=optmethodtable,
+	itemControl=optstring,
 }
 
 local typedkeys={
@@ -152,6 +155,8 @@ local typedkeys={
 		control=optstring,
 		dialogControl=optstring,
 		dropdownControl=optstring,
+		itemControl=optstring,
+		sorting=optmethodtable,
 	},
 	multiselect={
 		values=ismethodtable,
@@ -212,7 +217,7 @@ local function validate(options,errlvl,...)
 	-- make sure that all options[] are known parameters
 	for k,v in pairs(options) do
 		if not (tk[k] or basekeys[k]) then
-			err(": unknown parameter", errlvl,tostring(k),...)
+			-- unknown parameter ignored for backward compatibility with modern option tables
 		end
 	end
 

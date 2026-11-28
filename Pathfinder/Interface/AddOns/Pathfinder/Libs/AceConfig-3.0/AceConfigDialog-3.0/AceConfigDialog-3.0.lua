@@ -1250,7 +1250,8 @@ local function FeedOptions(appName, options,container,rootframe,path,group,inlin
 							itemType = nil
 						end
 						control:SetLabel(name)
-						control:SetList(values, nil, itemType)
+						local sortOrder = GetOptionsMemberValue("sorting", v, options, path, appName)
+						control:SetList(values, sortOrder, itemType)
 						local value = GetOptionsMemberValue("get",v, options, path, appName)
 						if not values[value] then
 							value = nil
