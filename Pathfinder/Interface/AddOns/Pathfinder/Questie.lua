@@ -48,10 +48,13 @@ function Questie:OnInitialize()
     end
 
     -- Slash commands give immediate feedback if the Lua runtime is executing our code
-    self:RegisterChatCommand("pathfinder", PathfinderFeedbackOnSlash)
-    self:RegisterChatCommand("pf", PathfinderFeedbackOnSlash)
-    self:RegisterChatCommand("questieclassic", PathfinderFeedbackOnSlash)
-    self:RegisterChatCommand("questie", PathfinderFeedbackOnSlash)
+    local addon = self or Questie
+    if addon and addon.RegisterChatCommand then
+        addon:RegisterChatCommand("pathfinder", PathfinderFeedbackOnSlash)
+        addon:RegisterChatCommand("pf", PathfinderFeedbackOnSlash)
+        addon:RegisterChatCommand("questieclassic", PathfinderFeedbackOnSlash)
+        addon:RegisterChatCommand("questie", PathfinderFeedbackOnSlash)
+    end
 end
 
 function Questie:OnEnable()
