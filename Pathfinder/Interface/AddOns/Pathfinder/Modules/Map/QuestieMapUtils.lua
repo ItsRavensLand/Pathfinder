@@ -24,9 +24,10 @@ function QuestieMap.utils:SetDrawOrder(frame)
         frame:SetFrameStrata(frameStrata)
         frame:SetFrameLevel(frameLevel)
     else
-        local frameLevel = WorldMapFrame:GetFrameLevel() + 7
-        local frameStrata = WorldMapFrame:GetFrameStrata()
-        frame:SetParent(WorldMapFrame)
+        local parentFrame = WorldMapButton or WorldMapDetailFrame or WorldMapFrame
+        local frameLevel = parentFrame:GetFrameLevel() + 7
+        local frameStrata = parentFrame:GetFrameStrata()
+        frame:SetParent(parentFrame)
         frame:SetFrameStrata(frameStrata)
         frame:SetFrameLevel(frameLevel)
     end

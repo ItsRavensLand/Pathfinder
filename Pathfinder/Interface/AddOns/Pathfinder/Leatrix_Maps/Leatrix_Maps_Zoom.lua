@@ -335,6 +335,15 @@
 			end
 		end
 
+		if QuestieCompat and QuestieCompat.HBDPins and QuestieCompat.HBDPins.worldmapPins then
+			local invScale = 1 / WorldMapDetailFrame:GetScale()
+			for icon in pairs(QuestieCompat.HBDPins.worldmapPins) do
+				if icon.SetScale then
+					icon:SetScale(invScale)
+				end
+			end
+		end
+
 		WorldMapFrame_OnEvent(WorldMapFrame, "DISPLAY_SIZE_CHANGED")
 		if WorldMapFrame_UpdateQuests() > 0 then
 			LeaMapsZoom.RedrawSelectedQuest()

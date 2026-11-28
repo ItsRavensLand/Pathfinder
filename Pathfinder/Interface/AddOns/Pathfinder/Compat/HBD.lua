@@ -526,6 +526,10 @@ local function HandleWorldMapPin(icon, data)
     if x and y then
         icon:ClearAllPoints()
         icon:SetPoint("CENTER", WorldMapButton, "TOPLEFT", x * worldmapWidth, -y * worldmapHeight)
+        if WorldMapDetailFrame and WorldMapDetailFrame.GetScale then
+            local invScale = 1 / (WorldMapDetailFrame:GetScale() or 1)
+            icon:SetScale(invScale)
+        end
         icon:Show()
     else
         icon:Hide()
@@ -541,9 +545,8 @@ end
 local function UpdateWorldMap()
     if not WorldMapFrame:IsVisible() then return end
 
-    local scale = WorldMapButton:GetScale()
-    worldmapWidth  = WorldMapButton:GetWidth()*scale
-    worldmapHeight = WorldMapButton:GetHeight()*scale
+    worldmapWidth  = WorldMapButton:GetWidth()
+    worldmapHeight = WorldMapButton:GetHeight()
 
     local mapScale = QuestieMap.GetScaleValue()
 
