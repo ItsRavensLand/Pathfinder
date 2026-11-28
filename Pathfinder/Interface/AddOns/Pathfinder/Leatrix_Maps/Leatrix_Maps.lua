@@ -2951,7 +2951,7 @@
 	eFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 	eFrame:SetScript("OnEvent", function(self, event, arg1)
 
-		if event == "ADDON_LOADED" and arg1 == "Leatrix_Maps" then
+		if event == "ADDON_LOADED" and (arg1 == "Leatrix_Maps" or arg1 == "Pathfinder") then
 
 			-- Mechanics
 			LeaMapsLC:LoadVarChk("ShowZoneMenu", "Off")

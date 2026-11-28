@@ -391,7 +391,7 @@ wayframe:RegisterForClicks("RightButtonUp")
 wayframe:SetScript("OnClick", WayFrame_OnClick)
 
 local function wayframe_OnEvent_LDB(self, event, arg1, ...)
-	if arg1 == "TomTom" then
+	if arg1 == "TomTom" or arg1 == "Pathfinder" then
 		if TomTom.db.profile.feeds.arrow then
 			local feed_crazy = ldb:NewDataObject("TomTom_CrazyArrow", {
 				type = "data source",

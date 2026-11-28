@@ -47,7 +47,7 @@ local RoundCoords
 local waypoints = {}
 
 function TomTom:ADDON_LOADED(event, addon)
-	if addon == "TomTom" then
+	if addon == "TomTom" or addon == "Pathfinder" then
 		self:UnregisterEvent("ADDON_LOADED")
 		self.defaults = {
 			profile = {
@@ -196,7 +196,7 @@ function TomTom:ADDON_LOADED(event, addon)
 				end
 			end)
 		end
-	end
+
 -- Регистрация кнопки миникарты через LibDataBroker и LibDBIcon
 		local icon = LibStub("LibDBIcon-1.0", true)
 		local ldb = LibStub("LibDataBroker-1.1", true)
@@ -241,7 +241,8 @@ function TomTom:ADDON_LOADED(event, addon)
 			})
 
 			icon:Register("TomTom", tomtomLDB, self.db.profile.minimapIcon)
-		end	
+		end
+	end
 end
 
 function TomTom:ReloadOptions()

@@ -92,7 +92,7 @@ eventFrame:SetScript("OnUpdate", function(self, elapsed)
 end)
 
 eventFrame:SetScript("OnEvent", function(self, event, arg1, ...)
-	if event == "ADDON_LOADED" and arg1 == "TomTom" then
+	if event == "ADDON_LOADED" and (arg1 == "TomTom" or arg1 == "Pathfinder") then
 		self:UnregisterEvent("ADDON_LOADED")
 		if UnitIsDeadOrGhost("player") then
 			StartCorpseSearch()
