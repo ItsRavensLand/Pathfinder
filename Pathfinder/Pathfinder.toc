@@ -55,6 +55,7 @@ TomTom/TomTom_GUI.lua
 TomTom/TomTom_Config.lua
 
 ## ---- Questie (loaded in canonical 335 order) ----
+Modules/Libs/QuestieLoader.lua
 Modules/QuestieCompat.lua
 Compat/embeds.xml
 Modules/VersionCheck.lua
@@ -190,6 +191,7 @@ Modules/Options/NameplateTab/QuestieOptionsNameplate.lua
 Modules/Options/TrackerTab/QuestieOptionsTracker.lua
 Modules/QuestieCleanup.lua
 Modules/QuestieProfiler.lua
+Questie.lua
 
 ## ---- Pathfinder additions ----
 Compat/Compat.lua
