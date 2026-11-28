@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 560" width="100%" height="auto" style="background:#0b0f19;">
+  <defs>
+    <style>
+      .mono { font-family: monospace, monospace; }
+      .sans { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Outer Border & Accent Corners -->
+  <rect x="2" y="2" width="836" height="556" fill="none" stroke="#1f293d" stroke-width="2"/>
+  <rect x="2" y="2" width="12" height="12" fill="#38bdf8"/>
+  <rect x="826" y="2" width="12" height="12" fill="#38bdf8"/>
+  <rect x="2" y="546" width="12" height="12" fill="#38bdf8"/>
+  <rect x="826" y="546" width="12" height="12" fill="#38bdf8"/>
+
+  <!-- Top Metadata Header -->
+  <text x="25" y="28" fill="#64748b" font-size="11" font-weight="700" letter-spacing="2" class="mono">SYSTEM ARCHITECTURE // COMPONENT BUS</text>
+
+  <!-- TOP BOX: CORE -->
+  <rect x="230" y="48" width="380" height="68" fill="#111827" stroke="#38bdf8" stroke-width="2"/>
+  <text x="420" y="78" fill="#f8fafc" font-size="18" font-weight="900" letter-spacing="4" text-anchor="middle" class="sans">PATHFINDER CORE</text>
+  <text x="420" y="100" fill="#38bdf8" font-size="12" font-weight="700" letter-spacing="2" text-anchor="middle" class="mono">[ HIGH-PERFORMANCE UNIFIED KERNEL ]</text>
+
+  <!-- Bus Lines -->
+  <line x1="420" y1="116" x2="420" y2="155" stroke="#38bdf8" stroke-width="2"/>
+  <line x1="145" y1="155" x2="695" y2="155" stroke="#38bdf8" stroke-width="2"/>
+  <line x1="145" y1="155" x2="145" y2="185" stroke="#38bdf8" stroke-width="2"/>
+  <line x1="420" y1="155" x2="420" y2="185" stroke="#38bdf8" stroke-width="2"/>
+  <line x1="695" y1="155" x2="695" y2="185" stroke="#38bdf8" stroke-width="2"/>
+
+  <!-- Left Box: MAP CANVAS -->
+  <rect x="25" y="185" width="240" height="215" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <rect x="25" y="185" width="240" height="38" fill="#1e293b"/>
+  <text x="145" y="210" fill="#38bdf8" font-size="14" font-weight="900" letter-spacing="2" text-anchor="middle" class="sans">MAP CANVAS</text>
+  <text x="145" y="246" fill="#f8fafc" font-size="12" font-weight="600" class="mono">• Leatrix Maps Engine</text>
+  <text x="145" y="274" fill="#94a3b8" font-size="12" class="mono">• Smooth Wheel Zoom</text>
+  <text x="145" y="302" fill="#94a3b8" font-size="12" class="mono">• Fluid Drag-to-Pan</text>
+  <text x="145" y="330" fill="#94a3b8" font-size="12" class="mono">• Fog of War Reveal</text>
+  <text x="145" y="358" fill="#94a3b8" font-size="12" class="mono">• Precise Coordinates</text>
+  <text x="145" y="386" fill="#38bdf8" font-size="11" font-weight="700" letter-spacing="1" text-anchor="middle" class="mono">[ WORLDMAP HOOK ]</text>
+
+  <!-- Middle Box: QUEST INTELLIGENCE -->
+  <rect x="300" y="185" width="240" height="215" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <rect x="300" y="185" width="240" height="38" fill="#1e293b"/>
+  <text x="420" y="210" fill="#38bdf8" font-size="14" font-weight="900" letter-spacing="2" text-anchor="middle" class="sans">QUEST INTEL</text>
+  <text x="420" y="246" fill="#f8fafc" font-size="12" font-weight="600" class="mono">• Questie 3.3.5 DB</text>
+  <text x="420" y="274" fill="#94a3b8" font-size="12" class="mono">• Objective Markers</text>
+  <text x="420" y="302" fill="#94a3b8" font-size="12" class="mono">• Zero-GC Hotpaths</text>
+  <text x="420" y="330" fill="#94a3b8" font-size="12" class="mono">• Frame Recycling</text>
+  <text x="420" y="358" fill="#94a3b8" font-size="12" class="mono">• Purged 71MB Bloat</text>
+  <text x="420" y="386" fill="#38bdf8" font-size="11" font-weight="700" letter-spacing="1" text-anchor="middle" class="mono">[ PIN MANAGER ]</text>
+
+  <!-- Right Box: TACTICAL GUIDANCE -->
+  <rect x="575" y="185" width="240" height="215" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <rect x="575" y="185" width="240" height="38" fill="#1e293b"/>
+  <text x="695" y="210" fill="#38bdf8" font-size="14" font-weight="900" letter-spacing="2" text-anchor="middle" class="sans">TACTICAL HUD</text>
+  <text x="695" y="246" fill="#f8fafc" font-size="12" font-weight="600" class="mono">• TomTom Core Engine</text>
+  <text x="695" y="274" fill="#94a3b8" font-size="12" class="mono">• Crazy Arrow 3D HUD</text>
+  <text x="695" y="302" fill="#94a3b8" font-size="12" class="mono">• Distance Readout</text>
+  <text x="695" y="330" fill="#94a3b8" font-size="12" class="mono">• Exact /way System</text>
+  <text x="695" y="358" fill="#94a3b8" font-size="12" class="mono">• Proximity Audio</text>
+  <text x="695" y="386" fill="#38bdf8" font-size="11" font-weight="700" letter-spacing="1" text-anchor="middle" class="mono">[ GUIDANCE HUD ]</text>
+
+  <!-- Converging Connectors -->
+  <line x1="145" y1="400" x2="145" y2="430" stroke="#1e293b" stroke-width="2"/>
+  <line x1="420" y1="400" x2="420" y2="450" stroke="#38bdf8" stroke-width="2"/>
+  <line x1="695" y1="400" x2="695" y2="430" stroke="#1e293b" stroke-width="2"/>
+  <line x1="145" y1="430" x2="695" y2="430" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- BOTTOM BOX: DIRECT EVENT BRIDGE -->
+  <rect x="150" y="450" width="540" height="72" fill="#111827" stroke="#38bdf8" stroke-width="2"/>
+  <text x="420" y="478" fill="#38bdf8" font-size="14" font-weight="900" letter-spacing="3" text-anchor="middle" class="sans">DIRECT EVENT BRIDGE</text>
+  <text x="420" y="504" fill="#f8fafc" font-size="13" font-weight="700" letter-spacing="2" text-anchor="middle" class="mono">Left-Click Quest Pin  ━━▶  Locks Crazy Arrow</text>
+</svg>
