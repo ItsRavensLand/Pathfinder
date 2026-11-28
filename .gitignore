@@ -1,0 +1,21 @@
+# Source clones (not part of the committed addon)
+source_leatrix/
+source_questie/
+source_tomtom/
+
+# Deployed WoW copy (canonical layout lives under Interface/AddOns/Pathfinder inside the repo)
+wow/
+
+# Build / IDE / editor artifacts
+.idea/
+.vscode/
+*.zip
+*.7z
+*.zip.tmp*
+*.lock
+.history/
+*.DS_Store
+*.log
+*.bak
+*__pycache__/
+releases/
