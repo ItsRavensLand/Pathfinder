@@ -1491,10 +1491,18 @@
 			end
 
 			local function PositionPin(pin)
-				-- Pathfinder: parent pins to WorldMapDetailFrame and let Blizzard/standard
-				-- pin rendering handle visual placement. No dynamic per-pin zoom scaling math.
 				pin:ClearAllPoints()
 				pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", pin.px, pin.py)
+				local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
+				if detailScale and detailScale > 0 then
+					local zoomReduction = 1
+					if detailScale > 1 then
+						zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
+					end
+					pin:SetScale((1 / detailScale) * zoomReduction)
+				else
+					pin:SetScale(1)
+				end
 			end
 
 			local function RescaleAllPins()

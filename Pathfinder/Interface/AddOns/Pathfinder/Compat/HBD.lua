@@ -526,11 +526,50 @@ local function HandleWorldMapPin(icon, data)
     if x and y then
         icon:ClearAllPoints()
         icon:SetPoint("CENTER", WorldMapButton, "TOPLEFT", x * worldmapWidth, -y * worldmapHeight)
+        local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
+        if detailScale and detailScale > 0 then
+            local zoomReduction = 1
+            if detailScale > 1 then
+                zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
+            end
+            icon:SetScale((1 / detailScale) * zoomReduction)
+        else
+            icon:SetScale(1)
+        end
         icon:Show()
     else
         icon:Hide()
     end
 end
+
+local function RescaleWorldMapPins()
+    local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
+    if not detailScale or detailScale <= 0 then return end
+    local zoomReduction = 1
+    if detailScale > 1 then
+        zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
+    end
+    local targetScale = (1 / detailScale) * zoomReduction
+
+    for icon in pairs(worldmapPins) do
+        if icon and icon.SetScale then
+            icon:SetScale(targetScale)
+        end
+    end
+
+    if TomTom and TomTom.waypoints then
+        for _, zones in pairs(TomTom.waypoints) do
+            for _, points in pairs(zones) do
+                for _, point in pairs(points) do
+                    if point.worldmap and point.worldmap.SetScale then
+                        point.worldmap:SetScale(targetScale)
+                    end
+                end
+            end
+        end
+    end
+end
+pins.RescaleWorldMapPins = RescaleWorldMapPins
 
 -- map event handling
 local function UpdateMinimap()

@@ -335,6 +335,10 @@
 			end
 		end
 
+		if QuestieCompat and QuestieCompat.HBDPins and QuestieCompat.HBDPins.RescaleWorldMapPins then
+			QuestieCompat.HBDPins.RescaleWorldMapPins()
+		end
+
 
 
 		WorldMapFrame_OnEvent(WorldMapFrame, "DISPLAY_SIZE_CHANGED")
