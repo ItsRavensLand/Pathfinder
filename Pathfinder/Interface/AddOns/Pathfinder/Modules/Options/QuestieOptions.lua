@@ -18,27 +18,36 @@ QuestieConfigFrame = nil
 local AceGUI = LibStub("AceGUI-3.0")
 local AceConfigDialog = LibStub("AceConfigDialog-3.0")
 
+local function safeYield()
+    if coroutine.running() then
+        coroutine.yield()
+    end
+end
+
 -- Forward declaration
 local _CreateOptionsTable
 
 ---Initializes the frames for the options menu
 function QuestieOptions:Initialize()
+    if QuestieConfigFrame then
+        return
+    end
     Questie:Debug(Questie.DEBUG_DEVELOP, "[QuestieOptions]: Initializing...")
 
     local optionsTable = _CreateOptionsTable()
 
-    coroutine.yield()
+    safeYield()
 
     LibStub("AceConfig-3.0"):RegisterOptionsTable("Questie", optionsTable)
     AceConfigDialog:AddToBlizOptions("Questie", "Questie");
 
-    coroutine.yield()
+    safeYield()
 
     ---@type AceGUIFrame, AceGUIFrame
     local configFrame = AceGUI:Create("Frame")
 
     configFrame:Hide()
-    coroutine.yield()
+    safeYield()
 
     AceConfigDialog:SetDefaultSize("Questie", 640, 700)
     AceConfigDialog:Open("Questie", configFrame) -- load the options into configFrame
@@ -47,7 +56,7 @@ function QuestieOptions:Initialize()
     QuestieCompat.SetResizeBounds(configFrame.frame, 550, 400)
 
     configFrame:Hide()
-    coroutine.yield()
+    safeYield()
 
     local journeyButton = CreateFrame("Button", nil, configFrame.frame, "UIPanelButtonTemplate")
     journeyButton:SetSize(140, 24)
@@ -61,7 +70,7 @@ function QuestieOptions:Initialize()
     end)
 
     configFrame:Hide()
-    coroutine.yield()
+    safeYield()
 
     QuestieConfigFrame = configFrame
     table.insert(UISpecialFrames, "QuestieConfigFrame")
@@ -113,7 +122,7 @@ end
 ---@return table
 _CreateOptionsTable = function()
     local general_tab = QuestieOptions.tabs.general:Initialize()
-    coroutine.yield()
+    safeYield()
     --local social_tab = QuestieOptions.tabs.social:Initialize()
     --coroutine.yield()
     --local minimap_tab = QuestieOptions.tabs.minimap:Initialize()
@@ -121,21 +130,21 @@ _CreateOptionsTable = function()
     --local map_tab = QuestieOptions.tabs.map:Initialize()
     --coroutine.yield()
     local icons_tab = QuestieOptions.tabs.icons:Initialize()
-    coroutine.yield()
+    safeYield()
     local tracker_tab = QuestieOptions.tabs.tracker:Initialize()
-    coroutine.yield()
+    safeYield()
     local auto_tab = QuestieOptions.tabs.auto:Initialize()
-    coroutine.yield()
+    safeYield()
     --local tooltip_tab = QuestieOptions.tabs.tooltip:Initialize()
     --coroutine.yield()
     --local sounds_tab = QuestieOptions.tabs.sounds:Initialize()
     --coroutine.yield()
     local nameplate_tab = QuestieOptions.tabs.nameplate:Initialize()
-    coroutine.yield()
+    safeYield()
     local dbm_hud_tab = QuestieOptions.tabs.dbm:Initialize()
-    coroutine.yield()
+    safeYield()
     local advanced_tab = QuestieOptions.tabs.advanced:Initialize()
-    coroutine.yield()
+    safeYield()
     return {
         name = "Questie",
         handler = Questie,
