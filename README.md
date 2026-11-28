@@ -36,10 +36,10 @@ Running these as detached entities introduces severe architectural friction:
 ## ■ Architectural Subsystems
 
 ```
-                  ┌─────────────────────────────────────────┐
-                  │             PATHFINDER CORE             │
-                  │       [ High-Performance Kernel ]       │
-                  └────────────────────┬────────────────────┘
+                 ┌─────────────────────────────────────────┐
+                 │             PATHFINDER CORE             │
+                 │       [ High-Performance Kernel ]       │
+                 └────────────────────┬────────────────────┘
                                       │
            ┌──────────────────────────┼──────────────────────────┐
            ▼                          ▼                          ▼
