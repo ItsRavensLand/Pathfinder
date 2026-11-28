@@ -1493,16 +1493,22 @@
 			local function PositionPin(pin)
 				pin:ClearAllPoints()
 				pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", pin.px, pin.py)
+				pin:SetScale(1)
 				local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
+				local zoomModifier = 1
 				if detailScale and detailScale > 0 then
 					local zoomReduction = 1
 					if detailScale > 1 then
 						zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
 					end
-					pin:SetScale((1 / detailScale) * zoomReduction)
-				else
-					pin:SetScale(1)
+					zoomModifier = (1 / detailScale) * zoomReduction
 				end
+				local s = math.max(6, 16 * zoomModifier)
+				if pin.tex then
+					pin.tex:SetWidth(s)
+					pin.tex:SetHeight(s)
+				end
+				pin:SetSize(s * 2, s * 2)
 			end
 
 			local function RescaleAllPins()

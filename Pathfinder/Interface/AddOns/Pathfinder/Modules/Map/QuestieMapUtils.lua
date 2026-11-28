@@ -193,12 +193,22 @@ function QuestieMap.utils:RescaleIcon(frameRef, mapScale)
                 scale = 16 * (frame.data.IconScale or 1) * (Questie.db.profile.globalMiniMapScale or 0.7);
             else
                 --? If you ever chanage this logic, make sure you change the logic in QuestieMap:ProcessQueue() too!
-                scale = (16 * (frame.data.IconScale or 1) * (Questie.db.profile.globalScale or 0.7)) * iconScale;
+                local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
+                local zoomModifier = 1
+                if detailScale and detailScale > 0 then
+                    local zoomReduction = 1
+                    if detailScale > 1 then
+                        zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
+                    end
+                    zoomModifier = (1 / detailScale) * zoomReduction
+                end
+                scale = (16 * (frame.data.IconScale or 1) * (Questie.db.profile.globalScale or 0.7)) * iconScale * zoomModifier;
             end
 
             if scale > 1 then
                 frame:SetSize(scale * ZOOM_MODIFIER, scale * ZOOM_MODIFIER);
             end
+            frame:SetScale(1);
         else
             Questie:Error("A frame is lacking the GetIconScale function for resizing!", frame.data.Id);
         end
