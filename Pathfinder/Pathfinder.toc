@@ -191,7 +191,6 @@ Modules/Options/NameplateTab/QuestieOptionsNameplate.lua
 Modules/Options/TrackerTab/QuestieOptionsTracker.lua
 Modules/QuestieCleanup.lua
 Modules/QuestieProfiler.lua
-Questie.lua
 
 ## ---- Pathfinder additions ----
 Compat/Compat.lua
@@ -202,6 +201,4 @@ Compat/QuestReward.lua
 Compat/QuestTag.lua
 Compat/UiMapData.lua
 Modules/ContinentLoader.lua
-Modules/QuestieInit.lua
-embeds.xml
-Icons/*
+Questie.lua

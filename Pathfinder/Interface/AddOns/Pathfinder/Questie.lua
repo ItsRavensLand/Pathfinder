@@ -32,6 +32,26 @@ function Questie:OnInitialize()
     Questie.db.RegisterCallback(Questie, "OnProfileReset", "RefreshConfig")
 
     QuestieEventHandler:RegisterEarlyEvents()
+
+    -- Pathfinder: immediate lifecycle + slash feedback
+    if not PathfinderFeedbackFrame then
+        PathfinderFeedbackFrame = CreateFrame("Frame", "PathfinderFeedbackFrame", nil)
+        PathfinderFeedbackFrame:RegisterEvent("ADDON_LOADED")
+        PathfinderFeedbackFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+        PathfinderFeedbackFrame:SetScript("OnEvent", function(self, event, ...)
+            if event == "ADDON_LOADED" and (...) == "Blizzard_WorldMap" then
+                -- WorldMap is ready; pins/features initialize safely on PLAYER_ENTERING_WORLD
+            elseif event == "PLAYER_ENTERING_WORLD" then
+                -- Pins/features initialize safely here
+            end
+        end)
+    end
+
+    -- Slash commands give immediate feedback if the Lua runtime is executing our code
+    self:RegisterChatCommand("pathfinder", PathfinderFeedbackOnSlash)
+    self:RegisterChatCommand("pf", PathfinderFeedbackOnSlash)
+    self:RegisterChatCommand("questieclassic", PathfinderFeedbackOnSlash)
+    self:RegisterChatCommand("questie", PathfinderFeedbackOnSlash)
 end
 
 function Questie:OnEnable()
@@ -47,6 +67,20 @@ function Questie:OnDisable()
     if Questie.IsWotlk or QuestieCompat.Is335 then
         -- Called when the addon is disabled
         WatchFrame:Show()
+    end
+end
+
+function PathfinderFeedbackOnSlash(input)
+    input = string.trim(input, " ")
+    if input == "" or not input then
+        print("|cff00ff00[Pathfinder]|r Addon is active and initialized.")
+        return
+    end
+    -- Forward known subcommands to Questie's own handler when present
+    if QuestieSlash and QuestieSlash.HandleCommands then
+        QuestieSlash.HandleCommands(input)
+    else
+        print("|cff00ff00[Pathfinder]|r Unrecognised subcommand: " .. tostring(input))
     end
 end
 
