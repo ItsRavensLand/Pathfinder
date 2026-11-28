@@ -1320,7 +1320,7 @@ QuestieCompat.QuestMoneyReward = {
 	[80] = {7400,19000,37000,58000,74000,148000,222000,296000},
 }
 
-if QuestieCompat.WOW_PROJECT_ID < QuestieCompat.WOW_PROJECT_BURNING_CRUSADE_CLASSIC then return end
+if (QuestieCompat.WOW_PROJECT_ID or 11) < QuestieCompat.WOW_PROJECT_BURNING_CRUSADE_CLASSIC then return end
 
 local RewardMoney = {
 	[908] = 4500,
@@ -2437,7 +2437,7 @@ for id, money in pairs(RewardMoney) do
 end
 RewardMoney = nil
 
-if QuestieCompat.WOW_PROJECT_ID < QuestieCompat.WOW_PROJECT_WRATH_CLASSIC then return end
+if (QuestieCompat.WOW_PROJECT_ID or 11) < QuestieCompat.WOW_PROJECT_WRATH_CLASSIC then return end
 
 local RewardMoney = {
 	[1] = 296000,

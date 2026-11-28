@@ -1,7 +1,9 @@
 ---@type QuestieDB
 local QuestieDB = QuestieLoader:ImportModule("QuestieDB")
 
-if QuestieCompat.WOW_PROJECT_ID < QuestieCompat.WOW_PROJECT_WRATH_CLASSIC then return end
+local projId = QuestieCompat.WOW_PROJECT_ID or 11
+local wrathId = QuestieCompat.WOW_PROJECT_WRATH_CLASSIC or 11
+if projId < wrathId then return end
 
 QuestieCompat.RegisterCorrection("questData", function()
 	local questKeys = QuestieDB.questKeys

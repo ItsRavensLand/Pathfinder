@@ -5,6 +5,7 @@
 ## Version: 0.1.0
 ## SavedVariables: QuestieConfig, QuestieDB, LeaMapsDB, MagnifyOptions, TomTomDB, TomTomWaypoints
 ## X-Curse-Project-Name: Pathfinder
+## X-WOW_PROJECT_ID: 11
 
 ## ---- Shared libraries (Questie's Ace3, CallbackHandler, LibStub, HBD) ----
 embeds.xml
