@@ -36,51 +36,31 @@ Running these as detached entities introduces severe architectural friction:
 ## ■ Architectural Subsystems
 
 ```
-┌─────────────────────────────────┐
-│         PATHFINDER CORE         │
-│     [ Unified Addon Engine ]    │
-└────────────────┬────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────┐
-│        MAP CANVAS ENGINE        │
-│         (Leatrix Maps)          │
-├─────────────────────────────────┤
-│ • Smooth Mousewheel Zoom        │
-│ • Windowed Scaling & Fluid Pan  │
-│ • Fog of War Auto-Reveal        │
-│ • High-Precision Coordinates    │
-└────────────────┬────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────┐
-│       QUEST INTELLIGENCE        │
-│        (Questie Engine)         │
-├─────────────────────────────────┤
-│ • Complete WotLK Database Index │
-│ • Objective Pins & Markers      │
-│ • Zero-GC Frame Recycling       │
-│ • Purged 71MB Redundant Bloat   │
-└────────────────┬────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────┐
-│     TACTICAL GUIDANCE (HUD)     │
-│         (TomTom Engine)         │
-├─────────────────────────────────┤
-│ • Responsive Crazy Arrow 3D HUD │
-│ • Exact /way Coordinate Engine  │
-│ • Dynamic Distance Interpolator │
-│ • Proximity Audio Ping Alerts   │
-└────────────────┬────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────┐
-│       DIRECT EVENT BRIDGE       │
-│  Left-Click WorldMap Quest Pin  │
-│               ==>               │
-│    Instantly Sets Crazy Arrow   │
-└─────────────────────────────────┘
+                  ┌─────────────────────────────────────────┐
+                  │             PATHFINDER CORE             │
+                  │       [ High-Performance Kernel ]       │
+                  └────────────────────┬────────────────────┘
+                                      │
+           ┌──────────────────────────┼──────────────────────────┐
+           ▼                          ▼                          ▼
+┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
+│      MAP CANVAS      │   │      QUEST INTEL     │   │     TACTICAL HUD     │
+│    (Leatrix Maps)    │   │    (Questie Engine)  │   │    (TomTom Engine)   │
+├──────────────────────┤   ├──────────────────────┤   ├──────────────────────┤
+│ • Smooth Wheel Zoom  │   │ • WotLK Database     │   │ • Crazy Arrow 3D HUD │
+│ • Windowed Scaling   │   │ • Objective Trackers │   │ • Exact /way Engine  │
+│ • Fluid Drag-to-Pan  │   │ • NPC/Item Spawns    │   │ • Distance Readout   │
+│ • Fog of War Reveal  │   │ • Zero-GC Hotpaths   │   │ • Dynamic Waypoints  │
+│ • High-Res Coords    │   │ • Purged 71MB Bloat  │   │ • Audio Ping Alerts  │
+└──────────┬───────────┘   └──────────┬───────────┘   └──────────┬───────────┘
+           │                          │                          │
+           └──────────────────────────┼──────────────────────────┘
+                                      │
+                                      ▼
+             ┌──────────────────────────────────────────────────┐
+             │                DIRECT EVENT BRIDGE               │
+             │   Left-Click Quest Pin  ==>  Locks Crazy Arrow   │
+             └──────────────────────────────────────────────────┘
 ```
 
 ### 1. Map Canvas Engine
