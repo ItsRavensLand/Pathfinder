@@ -3005,7 +3005,7 @@
 			LeaMapsLC:LoadVarChk("ShowZoneCrossings", "On")
 			LeaMapsLC:LoadVarChk("ShowZoneLevels", "On")
 			LeaMapsLC:LoadVarChk("ShowFishingLevels", "On")
-			LeaMapsLC:LoadVarChk("ShowCoords", "On")
+			LeaMapsLC:LoadVarChk("ShowCoords", "Off")
 			LeaMapsLC:LoadVarChk("ShowObjectives", "On")
 			LeaMapsLC:LoadVarChk("HideTownCityIcons", "On")
 

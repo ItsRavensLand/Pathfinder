@@ -70,9 +70,9 @@ function TomTom:ADDON_LOADED(event, addon)
 					fontsize = 12,
 				},
 				mapcoords = {
-					playerenable = true,
+					playerenable = false,
 					playeraccuracy = 2,
-					cursorenable = true,
+					cursorenable = false,
 					cursoraccuracy = 2,
 				},
 				arrow = {
