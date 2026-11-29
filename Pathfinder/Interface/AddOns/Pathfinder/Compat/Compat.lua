@@ -296,7 +296,8 @@ QuestieCompat.C_Map = {
     -- https://wowpedia.fandom.com/wiki/API_C_Map.GetBestMapForUnit
 	GetBestMapForUnit = function(unit)
         if unit == "player" then
-            return QuestieCompat.GetCurrentPlayerPosition()
+            local uiMapID = QuestieCompat.GetCurrentPlayerPosition()
+            return uiMapID
         end
 	end,
     -- Translates a map position to a world map position.
@@ -323,10 +324,12 @@ QuestieCompat.WorldMapFrame = {
     end,
     GetMapID = QuestieCompat.GetCurrentUiMapID,
     SetMapID = function(self, UiMapID)
-        local mapID = QuestieCompat.UiMapData[UiMapID].mapID
+        local data = QuestieCompat.UiMapData and QuestieCompat.UiMapData[UiMapID]
+        if not data or not data.mapID then return end
+        local mapID = data.mapID
         local mapLevel = QuestieCompat.Round(mapID%1 * 10)
 
-        SetMapByID(math.floor(mapID) - 1)
+        SetMapByID(math.floor(mapID))
         if mapLevel > 0 then
             SetDungeonMapLevel(mapLevel)
         end
@@ -340,7 +343,7 @@ QuestieCompat.C_Calendar = {
     -- Returns information about the calendar month by offset.
 	-- https://wowpedia.fandom.com/wiki/API_C_Calendar.GetMonthInfo
 	GetMonthInfo = function(offsetMonths)
-		local month, year, numdays, firstday = CalendarGetMonth(offsetMonth);
+		local month, year, numdays, firstday = CalendarGetMonth(offsetMonths);
 		return {
 			month = month,
 			year = year,
@@ -354,7 +357,7 @@ QuestieCompat.C_DateAndTime = {
     -- Returns the realm's current date and time.
 	-- https://wowpedia.fandom.com/wiki/API_C_DateAndTime.GetCurrentCalendarTime
 	GetCurrentCalendarTime = function()
-		local weekday, month, day, year = CalendarGetDate();
+		local month, day, weekday, year = CalendarGetDate();
 		local hours, minutes = GetGameTime()
 		return {
 			year = year,
@@ -370,7 +373,7 @@ QuestieCompat.C_DateAndTime = {
 -- Returns the server's Unix time.
 -- https://wowpedia.fandom.com/wiki/API_GetServerTime
 function QuestieCompat.GetServerTime()
-    local weekday, month, day, year = CalendarGetDate()
+    local month, day, weekday, year = CalendarGetDate()
 	local hours, minutes = GetGameTime()
 
     local currentDate = {
@@ -453,7 +456,7 @@ function QuestieCompat.GetQuestLogTitle(questLogIndex)
     return questTitle, level, suggestedGroup, isHeader, isCollapsed, isComplete, isDaily and 2 or 1, questID
 end
 
-local MAX_QUEST_LOG_INDEX = 75
+local MAX_QUEST_LOG_INDEX = MAX_QUESTLOG_QUESTS or 25
 -- Returns the current quest log index of a quest by its ID.
 -- https://wowpedia.fandom.com/wiki/API_GetQuestLogIndexByID
 function QuestieCompat.GetQuestLogIndexByID(questId)
@@ -787,7 +790,7 @@ function QuestieCompat.GetFactionInfo(factionIndex)
         canToggleAtWar, isHeader, isCollapsed, hasRep, isWatched, isChild = GetFactionInfo(factionIndex)
 
     return name, description, standingId, bottomValue, topValue, earnedValue, atWarWith,
-        canToggleAtWar, isHeader, isCollapsed, hasRep, isWatched, isChild, QuestieCompat.FactionId[name:trim()]
+        canToggleAtWar, isHeader, isCollapsed, hasRep, isWatched, isChild, (name and QuestieCompat.FactionId and QuestieCompat.FactionId[name:trim()])
 end
 
 -- Returns true if the unit is a member of your party
@@ -1567,9 +1570,11 @@ function QuestieCompat.QuestieTracker_Initialize(trackerQuestFrame)
     -- TrackerLinePool.Initialize
     for i = 1, 250 do
         local line = _G["linePool" .. i]
-        line.label.GetUnboundedStringWidth = QuestieCompat.GetUnboundedStringWidth
-        line.label.GetWrappedWidth = line.label.GetWidth
-        line.label.GetNumLines = QuestieCompat.GetNumLines
+        if line and line.label then
+            line.label.GetUnboundedStringWidth = QuestieCompat.GetUnboundedStringWidth
+            line.label.GetWrappedWidth = line.label.GetWidth
+            line.label.GetNumLines = QuestieCompat.GetNumLines
+        end
     end
 end
 
@@ -1598,6 +1603,9 @@ end
 
 -- disable builtin quest progress tooltips, re-enable on logout
 function QuestieCompat:ToggleQuestTrackingTooltips(event)
+    if not SetCVar or not GetCVar then return end
+    local cv = GetCVar("showQuestTrackingTooltips")
+    if cv == nil then return end
     local value = tostring(event:find("LOGOUT") and 1 or 0)
     SetCVar("showQuestTrackingTooltips", value)
 end
@@ -1859,14 +1867,14 @@ function QuestieCompat:ADDON_LOADED(event, addon)
     hooksecurefunc(QuestieEventHandler, "RegisterLateEvents", QuestieCompat.QuestieEventHandler_RegisterLateEvents)
     hooksecurefunc(QuestEventHandler, "RegisterEvents", QuestieCompat.QuestEventHandler_RegisterEvents)
     hooksecurefunc(TrackerLinePool, "Initialize", QuestieCompat.QuestieTracker_Initialize)
-    hooksecurefunc(QuestieQuest, "ToggleNotes", QuestieCompat.HBDPins.UpdateWorldMap)
+    if QuestieCompat.HBDPins and QuestieCompat.HBDPins.UpdateWorldMap and QuestieQuest and QuestieQuest.ToggleNotes then hooksecurefunc(QuestieQuest, "ToggleNotes", QuestieCompat.HBDPins.UpdateWorldMap) end
 	hooksecurefunc("ReloadUI", QuestieCompat.OnReloadUi)
 	hooksecurefunc("ConsoleExec", QuestieCompat.OnReloadUi)
 
 
     local Mapster = LibStub("AceAddon-3.0"):GetAddon("Mapster", true)
     if Mapster and Mapster.RefreshQuestObjectivesDisplay then
-        hooksecurefunc(Mapster, "RefreshQuestObjectivesDisplay", QuestieCompat.HBDPins.UpdateWorldMap)
+        if QuestieCompat.HBDPins and QuestieCompat.HBDPins.UpdateWorldMap then hooksecurefunc(Mapster, "RefreshQuestObjectivesDisplay", QuestieCompat.HBDPins.UpdateWorldMap) end
     end
 
     local MBF = LibStub("AceAddon-3.0"):GetAddon("Minimap Button Frame", true)

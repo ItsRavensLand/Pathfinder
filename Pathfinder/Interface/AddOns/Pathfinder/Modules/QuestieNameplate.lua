@@ -186,7 +186,11 @@ function QuestieNameplate:RedrawFrameIcon()
     local iconScale = Questie.db.profile.nameplateTargetFrameScale
     activeTargetFrame:SetWidth(16 * iconScale)
     activeTargetFrame:SetHeight(16 * iconScale)
-    activeTargetFrame:SetPoint("RIGHT", Questie.db.profile.nameplateTargetFrameX, Questie.db.profile.nameplateTargetFrameY)
+    local parent = activeTargetFrame:GetParent()
+    if parent then
+        activeTargetFrame:ClearAllPoints()
+        activeTargetFrame:SetPoint("RIGHT", parent, "LEFT", Questie.db.profile.nameplateTargetFrameX or 0, Questie.db.profile.nameplateTargetFrameY or 0)
+    end
 end
 
 
@@ -225,9 +229,9 @@ function _QuestieNameplate.GetFrame(guid)
     end
     frame:SetFrameStrata(strata)
 
-    local level = 15
+    local level = 25
     if anchorFrame and anchorFrame.GetFrameLevel then
-        level = anchorFrame:GetFrameLevel() + 5
+        level = anchorFrame:GetFrameLevel() + 10
     end
     frame:SetFrameLevel(level)
 
@@ -235,6 +239,7 @@ function _QuestieNameplate.GetFrame(guid)
     frame:SetHeight(16 * iconScale)
     frame:EnableMouse(false)
     frame:SetParent(anchorFrame)
+    frame:SetScale(iconScale)
     frame:ClearAllPoints()
     frame:SetPoint("BOTTOM", anchorFrame, "TOP", Questie.db.profile.nameplateX or 0, (Questie.db.profile.nameplateY or 0) + 14)
 
@@ -319,7 +324,8 @@ function _QuestieNameplate.GetTargetFrameIconFrame()
     frame:SetHeight(16 * iconScale)
     frame:EnableMouse(false)
 
-    frame:SetPoint("RIGHT", Questie.db.profile.nameplateTargetFrameX, Questie.db.profile.nameplateTargetFrameY)
+    frame:ClearAllPoints()
+    frame:SetPoint("RIGHT", targetFrame, "LEFT", Questie.db.profile.nameplateTargetFrameX or 0, Questie.db.profile.nameplateTargetFrameY or 0)
 
     frame.Icon = frame:CreateTexture(nil, "ARTWORK")
     frame.Icon:ClearAllPoints()
