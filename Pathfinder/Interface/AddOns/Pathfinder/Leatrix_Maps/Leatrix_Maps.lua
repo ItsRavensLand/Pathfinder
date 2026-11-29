@@ -416,6 +416,9 @@
 			else
 				SetCVar("questPOI", "0")
 			end
+			if WorldMapQuestShowObjectives then
+				WorldMapQuestShowObjectives:SetChecked(LeaMapsLC["ShowObjectives"] == "On")
+			end
 		end
 
 		LeaMapsCB["ShowObjectives"]:HookScript("OnClick", DoShowObjectivesFunc)
@@ -3009,7 +3012,7 @@
 			LeaMapsLC:LoadVarChk("ShowZoneLevels", "On")
 			LeaMapsLC:LoadVarChk("ShowFishingLevels", "On")
 			LeaMapsLC:LoadVarChk("ShowCoords", "Off")
-			LeaMapsLC:LoadVarChk("ShowObjectives", "On")
+			LeaMapsLC:LoadVarChk("ShowObjectives", "Off")
 			LeaMapsLC:LoadVarChk("HideTownCityIcons", "On")
 
 			-- More

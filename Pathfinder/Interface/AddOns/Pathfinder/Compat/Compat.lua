@@ -1868,6 +1868,16 @@ function QuestieCompat:ADDON_LOADED(event, addon)
 	QuestieLink.GetQuestLinkStringById = rawget(QuestieLink, "GetQuestLinkStringById") or QuestieCompat.GetQuestLinkStringById
 	QuestieLink.GetQuestHyperLink = rawget(QuestieLink, "GetQuestHyperLink") or QuestieCompat.GetQuestLinkStringById
 
+        -- Enforce Blizzard questPOI disabled so vanilla objective numbers/circles dont overlap Questie
+    if SetCVar then
+        SetCVar("questPOI", "0")
+    end
+    if WorldMapQuestShowObjectives then
+        WorldMapQuestShowObjectives:SetChecked(false)
+    end
+    if LeaMapsLC and LeaMapsLC["ShowObjectives"] then
+        LeaMapsLC["ShowObjectives"] = "Off"
+    end
     hooksecurefunc(QuestieEventHandler, "RegisterLateEvents", QuestieCompat.QuestieEventHandler_RegisterLateEvents)
     hooksecurefunc(QuestEventHandler, "RegisterEvents", QuestieCompat.QuestEventHandler_RegisterEvents)
     hooksecurefunc(TrackerLinePool, "Initialize", QuestieCompat.QuestieTracker_Initialize)
