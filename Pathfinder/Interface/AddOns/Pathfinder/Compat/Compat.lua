@@ -59,6 +59,24 @@ QuestieCompat.WOW_PROJECT_CLASSIC = 2
 QuestieCompat.WOW_PROJECT_BURNING_CRUSADE_CLASSIC = 5
 QuestieCompat.WOW_PROJECT_WRATH_CLASSIC = 11
 QuestieCompat.WOW_PROJECT_ID = tonumber(GetAddOnMetadata(QuestieCompat.addonName or "Pathfinder", "X-WOW_PROJECT_ID")) or QuestieCompat.WOW_PROJECT_WRATH_CLASSIC
+QuestieCompat.Is335 = true
+
+do
+    local function SetSize(self, width, height)
+        self:SetWidth(width)
+        self:SetHeight(height or width)
+    end
+    local f = CreateFrame("Frame")
+    local frameMeta = getmetatable(f) and getmetatable(f).__index
+    if frameMeta and not frameMeta.SetSize then
+        frameMeta.SetSize = SetSize
+    end
+    local t = f:CreateTexture()
+    local textureMeta = getmetatable(t) and getmetatable(t).__index
+    if textureMeta and not textureMeta.SetSize then
+        textureMeta.SetSize = SetSize
+    end
+end
 
 -- check for a specific type of group
 QuestieCompat.LE_PARTY_CATEGORY_HOME = 1 -- home-realm parties
@@ -1062,24 +1080,28 @@ QuestieCompat.KButtons = {
         button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
         button:SetPoint("TOPRIGHT", WorldMapButton, "TOPRIGHT", -4, -2);
         button:SetFrameLevel(99)
-        button:SetSize(32, 32)
+        button:SetWidth(32)
+        button:SetHeight(32)
         button:RegisterForClicks("anyUp")
         button:SetScript("OnMouseDown", QuestieWorldMapButtonMixin.OnMouseDown)
         button:SetScript("OnEnter", QuestieWorldMapButtonMixin.OnEnter)
         button:SetScript("OnLeave", function(self) QuestieCompat.SetupTooltip(self, true):Hide() end)
 
         local background = button:CreateTexture(nil, "BACKGROUND")
-        background:SetSize(25, 25)
+        background:SetWidth(25)
+        background:SetHeight(25)
         background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         background:SetPoint("TOPLEFT", 2, -4)
 
         local icon = button:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(20, 20)
+        icon:SetWidth(20)
+        icon:SetHeight(20)
         icon:SetTexture(QuestieLib.AddonPath.."Icons\\complete.blp")
         icon:SetPoint("TOPLEFT", 6, -5)
 
         local border = button:CreateTexture(nil, "OVERLAY")
-        border:SetSize(54, 54)
+        border:SetWidth(54)
+        border:SetHeight(54)
         border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
         border:SetPoint("TOPLEFT")
 
@@ -1198,24 +1220,46 @@ end
 
 local function getNamePlateText(frame)
     if not frame then return nil end
-    if frame.UnitFrame and frame.UnitFrame.Name and frame.UnitFrame.Name.GetText then
-        local elvName = frame.UnitFrame.Name:GetText()
-        if elvName and elvName ~= "" then return elvName end
+
+    local uf = frame.UnitFrame or frame.unitFrame
+    if uf then
+        local nameFs = uf.Name or uf.name
+        if nameFs and nameFs.GetText then
+            local n = nameFs:GetText()
+            if n and n ~= "" then return n end
+        end
+        if uf.unit then
+            local n = UnitName(uf.unit)
+            if n and n ~= "" then return n end
+        end
     end
+
     if frame.name and frame.name.GetText then
         local n = frame.name:GetText()
         if n and n ~= "" then return n end
     end
+
     local fs = npFrames[frame]
     if fs and fs ~= true and fs.GetText then
         local n = fs:GetText()
         if n and n ~= "" then return n end
     end
+
     local r7 = select(7, frame:GetRegions())
     if r7 and r7.GetText then
         local n = r7:GetText()
         if n and n ~= "" then return n end
     end
+
+    local fname = frame:GetName()
+    if fname then
+        local fs2 = _G[fname .. "NameText"] or _G[fname .. "Name"]
+        if fs2 and fs2.GetText then
+            local n = fs2:GetText()
+            if n and n ~= "" then return n end
+        end
+    end
+
     return nil
 end
 
@@ -1242,22 +1286,28 @@ function QuestieCompat.NameplateCreated(frame)
     end
 
     local name = getNamePlateText(frame)
-    local key = name and npActiveQuestNPCs[name]
-    if key then
-        local icon, questText = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
-
-        if icon then
-            local f = _QuestieNameplate.GetFrame(frame)
-            f.lastIcon = icon
-            f.lastText = questText
-            _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
-            f:Show()
-        else
-            _QuestieNameplate.RemoveFrame(frame)
-        end
-    else
-        _QuestieNameplate.RemoveFrame(frame)
+    if not name or name == "" then
+        return
     end
+
+    local key = npActiveQuestNPCs[name]
+    if not key then
+        _QuestieNameplate.RemoveFrame(frame)
+        return
+    end
+
+    local icon, questText = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
+    if not icon then
+        _QuestieNameplate.RemoveFrame(frame)
+        return
+    end
+
+    local f = _QuestieNameplate.GetFrame(frame)
+    if not f then return end
+    f.lastIcon = icon
+    f.lastText = questText
+    _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
+    f:Show()
 end
 
 function QuestieCompat.UpdateNameplate()
@@ -1397,6 +1447,11 @@ function QuestieCompat.QuestieEventHandler_RegisterLateEvents()
 
     if Questie.db.profile.nameplateEnabled then
         QuestieNameplate.UpdateNameplate = QuestieCompat.UpdateNameplate
+        QuestieNameplate.HideCurrentFrames = function()
+            for frame in pairs(npFrames) do
+                _QuestieNameplate.RemoveFrame(frame)
+            end
+        end
         hooksecurefunc(QuestieQuest, "GetAllQuestIds", QuestieCompat.UpdateNameplate)
         hooksecurefunc(QuestieTooltips, "RegisterObjectiveTooltip", QuestieCompat.QuestieTooltips_RegisterObjectiveTooltip)
 
@@ -1420,7 +1475,7 @@ function QuestieCompat.QuestieEventHandler_RegisterLateEvents()
         end)
         npEventFrame:SetScript("OnUpdate", function(self, elapsed)
             npUpdateElapsed = npUpdateElapsed + elapsed
-            if npUpdatePending or npUpdateElapsed >= 0.5 then
+            if npUpdatePending or npUpdateElapsed >= 0.2 then
                 npUpdatePending = false
                 npUpdateElapsed = 0
                 if Questie.db.profile.nameplateEnabled then

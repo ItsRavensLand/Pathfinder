@@ -196,7 +196,15 @@ function _QuestieNameplate.GetFrame(guid)
         return npFrames[guid]
     end
 
-    local parent = QuestieCompat.Is335 and guid or C_NamePlate.GetNamePlateForUnit(activeGUIDs[guid])
+    local parent
+    if QuestieCompat and QuestieCompat.Is335 then
+        parent = guid
+    elseif C_NamePlate and C_NamePlate.GetNamePlateForUnit then
+        parent = C_NamePlate.GetNamePlateForUnit(activeGUIDs[guid])
+    else
+        parent = guid
+    end
+    if not parent then return nil end
 
     local frame = tremove(npUnusedFrames)
 
@@ -253,7 +261,8 @@ function _QuestieNameplate.UpdateFrameLayout(frame, icon, questText)
     local iconSize = 16 * iconScale
 
     frame.Icon:SetTexture(icon)
-    frame.Icon:SetSize(iconSize, iconSize)
+    frame.Icon:SetWidth(iconSize)
+    frame.Icon:SetHeight(iconSize)
 
     if questText and questText ~= "" then
         frame.Text:SetText(questText)
@@ -356,7 +365,7 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
             local isComplete = nil
 
             if qIndex then
-                local title, _, _, _, _, isComp = GetQuestLogTitle(qIndex)
+                local title, _, _, _, _, _, isComp = GetQuestLogTitle(qIndex)
                 questTitle = title
                 isComplete = isComp
             end
@@ -369,7 +378,7 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
             local cur, max = nil, nil
             if qIndex and obj and obj.Index and GetQuestLogLeaderBoard then
                 local leaderBoardText, _, isFinished = GetQuestLogLeaderBoard(obj.Index, qIndex)
-                if isFinished == true then
+                if isFinished then
                     isCompleted = true
                 elseif leaderBoardText then
                     local c, m = string.match(leaderBoardText, "(%d+)%s*/%s*(%d+)")
