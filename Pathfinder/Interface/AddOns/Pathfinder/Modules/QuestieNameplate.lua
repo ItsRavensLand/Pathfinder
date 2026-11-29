@@ -49,14 +49,15 @@ function QuestieNameplate:NameplateCreated(token)
         return
     end
 
-    local icon = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey["m_" .. npcId])
+    local icon, questText = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey["m_" .. npcId])
 
     if icon then
         activeGUIDs[unitGUID] = token
 
         local f = _QuestieNameplate.GetFrame(unitGUID)
-        f.Icon:SetTexture(icon)
-        f.lastIcon = icon -- this is used to prevent updating the texture when it's already what it needs to be
+        f.lastIcon = icon
+        f.lastText = questText
+        _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
         f:Show()
     end
 end
@@ -89,15 +90,16 @@ function QuestieNameplate:UpdateNameplate()
             return
         end
 
-        local icon = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey["m_" .. npcId])
+        local icon, questText = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey["m_" .. npcId])
 
         if icon then
             local frame = _QuestieNameplate.GetFrame(guid)
-            -- check if the texture needs to be changed
-            if frame.lastIcon ~= icon then
+            if frame.lastIcon ~= icon or frame.lastText ~= questText then
                 frame.lastIcon = icon
-                frame.Icon:SetTexture(icon)
+                frame.lastText = questText
+                _QuestieNameplate.UpdateFrameLayout(frame, icon, questText)
             end
+            frame:Show()
         else
             -- tooltip removed but we still have the frame active, remove it
             activeGUIDs[guid] = nil
@@ -108,14 +110,14 @@ end
 
 function QuestieNameplate:RedrawIcons()
     for _, frame in pairs(npFrames) do
-        local iconScale = Questie.db.profile.nameplateScale or 1
         local parent = frame:GetParent()
         local anchorFrame = (parent and parent.UnitFrame) or parent
 
         frame:ClearAllPoints()
         frame:SetPoint("BOTTOM", anchorFrame, "TOP", Questie.db.profile.nameplateX or 0, (Questie.db.profile.nameplateY or 0) + 14)
-        frame:SetWidth(16 * iconScale)
-        frame:SetHeight(16 * iconScale)
+        if frame.lastIcon then
+            _QuestieNameplate.UpdateFrameLayout(frame, frame.lastIcon, frame.lastText)
+        end
     end
 end
 
@@ -229,12 +231,53 @@ function _QuestieNameplate.GetFrame(guid)
     frame:SetPoint("BOTTOM", anchorFrame, "TOP", Questie.db.profile.nameplateX or 0, (Questie.db.profile.nameplateY or 0) + 14)
 
     frame.Icon = frame.Icon or frame:CreateTexture(nil, "ARTWORK")
-    frame.Icon:ClearAllPoints()
-    frame.Icon:SetAllPoints(frame)
+
+    if not frame.Text then
+        frame.Text = frame:CreateFontString(nil, "OVERLAY")
+        local font = (GameFontNormal and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
+        frame.Text:SetFont(font, 10, "OUTLINE")
+        frame.Text:SetTextColor(1, 0.82, 0)
+        frame.Text:SetShadowOffset(1, -1)
+        frame.Text:SetJustifyH("LEFT")
+        frame.Text:SetJustifyV("MIDDLE")
+    end
 
     npFrames[guid] = frame
 
     return frame
+end
+
+function _QuestieNameplate.UpdateFrameLayout(frame, icon, questText)
+    if not frame then return end
+    local iconScale = Questie.db.profile.nameplateScale or 1
+    local iconSize = 16 * iconScale
+
+    frame.Icon:SetTexture(icon)
+    frame.Icon:SetSize(iconSize, iconSize)
+
+    if questText and questText ~= "" then
+        frame.Text:SetText(questText)
+        frame.Text:Show()
+        local textWidth = frame.Text:GetStringWidth() or 0
+        local totalWidth = textWidth + 4 + iconSize
+
+        frame:SetWidth(totalWidth)
+        frame:SetHeight(math.max(16, iconSize))
+
+        frame.Text:ClearAllPoints()
+        frame.Text:SetPoint("LEFT", frame, "LEFT", 0, 0)
+
+        frame.Icon:ClearAllPoints()
+        frame.Icon:SetPoint("LEFT", frame.Text, "RIGHT", 4, 0)
+    else
+        frame.Text:SetText("")
+        frame.Text:Hide()
+        frame:SetWidth(iconSize)
+        frame:SetHeight(iconSize)
+
+        frame.Icon:ClearAllPoints()
+        frame.Icon:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    end
 end
 
 function _QuestieNameplate.GetTargetFrameIconFrame()
@@ -282,10 +325,16 @@ function _QuestieNameplate.RemoveFrame(guid)
         return
     end
 
-    table.insert(npUnusedFrames, npFrames[guid])
-    npFrames[guid].Icon:SetTexture(nil) -- fix for overlapping icons
-    npFrames[guid].lastIcon = nil
-    npFrames[guid]:Hide()
+    local frame = npFrames[guid]
+    table.insert(npUnusedFrames, frame)
+    frame.Icon:SetTexture(nil) -- fix for overlapping icons
+    frame.lastIcon = nil
+    if frame.Text then
+        frame.Text:SetText("")
+        frame.Text:Hide()
+    end
+    frame.lastText = nil
+    frame:Hide()
     npFrames[guid] = nil
 end
 
@@ -296,35 +345,88 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
     end
 
     for _, tooltip in pairs(tooltips) do
-        if tooltip.questId and QuestiePlayer and QuestiePlayer.currentQuestlog and (not QuestiePlayer.currentQuestlog[tooltip.questId]) then
+        local questId = tooltip.questId
+        local obj = tooltip.objective
+
+        if questId and QuestiePlayer and QuestiePlayer.currentQuestlog and (not QuestiePlayer.currentQuestlog[questId]) then
             -- Quest not in current quest log, skip
-        elseif tooltip.objective and tooltip.objective.Update then
-            tooltip.objective:Update() -- get latest qlog data if its outdated
-            local isCompleted = tooltip.objective.Completed
-            if not isCompleted and tooltip.objective.Needed and tooltip.objective.Collected then
-                if tooltip.objective.Collected >= tooltip.objective.Needed then
+        else
+            local qIndex = questId and QuestieCompat and QuestieCompat.GetQuestLogIndexByID and QuestieCompat.GetQuestLogIndexByID(questId)
+            local questTitle = nil
+            local isComplete = nil
+
+            if qIndex then
+                local title, _, _, _, _, isComp = GetQuestLogTitle(qIndex)
+                questTitle = title
+                isComplete = isComp
+            end
+
+            local isCompleted = false
+            if isComplete == 1 or isComplete == true then
+                isCompleted = true
+            end
+
+            local cur, max = nil, nil
+            if qIndex and obj and obj.Index and GetQuestLogLeaderBoard then
+                local leaderBoardText, _, isFinished = GetQuestLogLeaderBoard(obj.Index, qIndex)
+                if isFinished == true then
+                    isCompleted = true
+                elseif leaderBoardText then
+                    local c, m = string.match(leaderBoardText, "(%d+)%s*/%s*(%d+)")
+                    if c and m then
+                        cur, max = tonumber(c), tonumber(m)
+                        if cur and max and cur >= max then
+                            isCompleted = true
+                        end
+                    end
+                end
+            end
+
+            if not isCompleted and obj then
+                if obj.Update then
+                    obj.isUpdated = nil
+                    obj:Update()
+                end
+                if obj.Completed then
+                    isCompleted = true
+                elseif obj.Needed and obj.Collected and obj.Collected >= obj.Needed then
                     isCompleted = true
                 end
             end
-            if (not isCompleted) and tooltip.objective.Icon then
+
+            if (not isCompleted) and obj and obj.Icon then
                 -- If the tooltip icon is Questie.ICON_TYPE_OBJECT we use Questie.ICON_TYPE_LOOT because NPCs should never show
                 -- a cogwheel icon.
-                local iconType = tooltip.objective.Icon
+                local iconType = obj.Icon
+                local icon = nil
                 if iconType == Questie.ICON_TYPE_OBJECT or iconType == Questie.ICON_TYPE_LOOT then
-                    return Questie.icons["loot"]
+                    icon = Questie.icons["loot"]
                 elseif iconType == Questie.ICON_TYPE_SLAY then
-                    return Questie.icons["slay"]
+                    icon = Questie.icons["slay"]
                 elseif iconType == Questie.ICON_TYPE_EVENT then
-                    return Questie.icons["event"]
+                    icon = Questie.icons["event"]
                 elseif iconType == Questie.ICON_TYPE_TALK then
-                    return Questie.icons["talk"]
-                --? icon types below here are never reached or just not used on nameplates ?
+                    icon = Questie.icons["talk"]
                 elseif iconType == Questie.ICON_TYPE_AVAILABLE or iconType == Questie.ICON_TYPE_AVAILABLE_GRAY then
-                    return Questie.icons["available"]
+                    icon = Questie.icons["available"]
                 elseif iconType == Questie.ICON_TYPE_REPEATABLE then
-                    return Questie.icons["repeatable"]
+                    icon = Questie.icons["repeatable"]
                 elseif iconType == Questie.ICON_TYPE_COMPLETE then
-                    return Questie.icons["complete"]
+                    icon = Questie.icons["complete"]
+                end
+
+                if icon then
+                    if not cur and obj.Needed and obj.Needed > 0 then
+                        cur = obj.Collected or 0
+                        max = obj.Needed
+                    end
+
+                    local displayText = questTitle or ""
+                    if cur and max then
+                        displayText = displayText .. " (" .. cur .. "/" .. max .. ")"
+                    end
+
+                    return icon, displayText
                 end
             end
         end

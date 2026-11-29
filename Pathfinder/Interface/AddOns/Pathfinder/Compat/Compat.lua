@@ -1221,12 +1221,13 @@ function QuestieCompat.NameplateCreated(frame)
     local name = npFrames[frame] and npFrames[frame]:GetText()
     local key = name and npActiveQuestNPCs[name]
     if key then
-        local icon = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
+        local icon, questText = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
 
         if icon then
             local f = _QuestieNameplate.GetFrame(frame)
-            f.Icon:SetTexture(icon)
-            f.lastIcon = icon -- this is used to prevent updating the texture when it's already what it needs to be
+            f.lastIcon = icon
+            f.lastText = questText
+            _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
             f:Show()
         else
             _QuestieNameplate.RemoveFrame(frame)
@@ -1248,14 +1249,14 @@ function QuestieCompat.UpdateNameplate()
         local name = npFrames[frame] and npFrames[frame]:GetText()
         local key = name and npActiveQuestNPCs[name]
 
-        local icon = key and _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key]) or nil
+        local icon, questText = key and _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key]) or nil
 
         if icon then
             local f = _QuestieNameplate.GetFrame(frame)
-            -- check if the texture needs to be changed
-            if f.lastIcon ~= icon then
+            if f.lastIcon ~= icon or f.lastText ~= questText then
                 f.lastIcon = icon
-                f.Icon:SetTexture(icon)
+                f.lastText = questText
+                _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
             end
             f:Show()
         else
@@ -1382,6 +1383,26 @@ function QuestieCompat.QuestieEventHandler_RegisterLateEvents()
             if numChildren ~= lastNumChildren then
                 lastNumChildren = numChildren
                 scanWorldFrameChildren(WorldFrame:GetChildren())
+            end
+        end)
+
+        local npEventFrame = CreateFrame("Frame")
+        npEventFrame:RegisterEvent("QUEST_LOG_UPDATE")
+        npEventFrame:RegisterEvent("UI_INFO_MESSAGE")
+        npEventFrame:RegisterEvent("CHAT_MSG_SYSTEM")
+        local npUpdateElapsed = 0
+        local npUpdatePending = false
+        npEventFrame:SetScript("OnEvent", function(self, event, ...)
+            npUpdatePending = true
+        end)
+        npEventFrame:SetScript("OnUpdate", function(self, elapsed)
+            npUpdateElapsed = npUpdateElapsed + elapsed
+            if npUpdatePending or npUpdateElapsed >= 0.5 then
+                npUpdatePending = false
+                npUpdateElapsed = 0
+                if Questie.db.profile.nameplateEnabled then
+                    QuestieCompat.UpdateNameplate()
+                end
             end
         end)
     end
