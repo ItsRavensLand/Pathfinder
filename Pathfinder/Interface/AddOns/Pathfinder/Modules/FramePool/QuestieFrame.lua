@@ -164,34 +164,31 @@ function _Qframe:OnLeave()
 end
 
 function _Qframe:OnClick(button)
-    if self and self.UiMapID and WorldMapFrame and WorldMapFrame:IsShown() and not IsModifierKeyDown() and not self.miniMapIcon then
-        if button == "RightButton" then
+    if not (self and self.UiMapID) then return end
+
+    if button == "RightButton" then
+        if WorldMapFrame and WorldMapFrame:IsShown() and not IsModifierKeyDown() and not self.miniMapIcon then
             local currentMapParent = WorldMapFrame:GetMapID()
             if currentMapParent then
                 local mapInfo = C_Map.GetMapInfo(currentMapParent)
-                currentMapParent = mapInfo.parentMapID
+                currentMapParent = mapInfo and mapInfo.parentMapID
 
                 if currentMapParent and currentMapParent > 0 then
                     WorldMapFrame:SetMapID(currentMapParent)
                 end
             end
-        else
-            if self.UiMapID ~= WorldMapFrame:GetMapID() then
-                WorldMapFrame:SetMapID(self.UiMapID);
-            end
         end
-    else
-        -- This will work in either the WorldMapFrame or the MiniMapFrame as long as there is an icon
-        if self and self.UiMapID and button == "LeftButton" then
-            if (not ChatEdit_GetActiveWindow()) then
-                if self.data.Type == "available" and IsShiftKeyDown() then
-                    StaticPopupDialogs["QUESTIE_CONFIRMHIDE"]:SetQuest(self.data.Id)
-                    StaticPopup_Show("QUESTIE_CONFIRMHIDE")
-                elseif self.data.Type == "manual" and IsShiftKeyDown() and not self.data.ManualTooltipData.disableShiftToRemove then
-                    QuestieMap:UnloadManualFrames(self.data.id)
-                end
-            else
+    elseif button == "LeftButton" then
+        if ChatEdit_GetActiveWindow() then
+            if self.data and self.data.QuestData then
                 ChatEdit_InsertLink(QuestieLink:GetQuestLinkString(self.data.QuestData.level, self.data.QuestData.name, self.data.Id))
+            end
+        elseif IsShiftKeyDown() then
+            if self.data and self.data.Type == "available" then
+                StaticPopupDialogs["QUESTIE_CONFIRMHIDE"]:SetQuest(self.data.Id)
+                StaticPopup_Show("QUESTIE_CONFIRMHIDE")
+            elseif self.data and self.data.Type == "manual" and not (self.data.ManualTooltipData and self.data.ManualTooltipData.disableShiftToRemove) then
+                QuestieMap:UnloadManualFrames(self.data.id)
             end
         end
     end

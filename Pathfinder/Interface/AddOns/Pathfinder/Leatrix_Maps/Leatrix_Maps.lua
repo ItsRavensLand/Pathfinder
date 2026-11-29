@@ -1495,20 +1495,16 @@
 				pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", pin.px, pin.py)
 				pin:SetScale(1)
 				local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
-				local zoomModifier = 1
-				if detailScale and detailScale > 0 then
-					local zoomReduction = 1
-					if detailScale > 1 then
-						zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
-					end
-					zoomModifier = (1 / detailScale) * zoomReduction
-				end
-				local s = math.max(6, 16 * zoomModifier)
+				local zoomModifier = (detailScale and detailScale > 0) and (1 / detailScale) or 1
+				local w = (pin.baseW or 16) * zoomModifier
+				local h = (pin.baseH or 16) * zoomModifier
+				local hitW = (pin.hitW or pin.baseW or 16) * zoomModifier
+				local hitH = (pin.hitH or pin.baseH or 16) * zoomModifier
 				if pin.tex then
-					pin.tex:SetWidth(s)
-					pin.tex:SetHeight(s)
+					pin.tex:SetWidth(w)
+					pin.tex:SetHeight(h)
 				end
-				pin:SetSize(s * 2, s * 2)
+				pin:SetSize(hitW, hitH)
 			end
 
 			local function RescaleAllPins()
@@ -1560,7 +1556,6 @@
 						local py = -(pinInfo[3] / 100) * mapH
 						-- Anchor CENTER since the pin is resized from atlas data
 						pin.px, pin.py = px, py
-						PositionPin(pin)
 
 						-- Apply atlas icon or fallback colored square
 						local atlasIcon = atlasIconData[pinInfo[6]]
@@ -1571,8 +1566,8 @@
 							local hitW, hitH = atlasIcon[8] or iw, atlasIcon[9] or ih
 							-- Zone crossing arrows carry their facing (radians) in field 12
 							local rot = (pType == "Arrow") and (pinInfo[12] or 0) or 0
-							pin:SetSize(hitW, hitH)
-							pin.tex:SetSize(iw, ih)
+							pin.baseW, pin.baseH = iw, ih
+							pin.hitW, pin.hitH = hitW, hitH
 							pin.tex:SetTexture(tex)
 							pin.tex:SetVertexColor(1, 1, 1, 1)
 							pin.tex:SetTexCoord(l, r, t, b)
@@ -1587,8 +1582,14 @@
 								pin.tex:SetRotation(rot)
 								pin.glow:SetRotation(rot)
 								pin.hi:SetRotation(rot)
+							else
+								pin.tex:SetRotation(0)
+								pin.glow:SetRotation(0)
+								pin.hi:SetRotation(0)
 							end
 						else
+							pin.baseW, pin.baseH = 14, 14
+							pin.hitW, pin.hitH = 14, 14
 							pin.tex:SetTexture(flatTex)
 							pin.tex:SetTexCoord(0, 1, 0, 1)
 							pin.glow:SetTexture("")
@@ -1602,9 +1603,11 @@
 								pin.tex:SetVertexColor(1, 1, 1, 1)
 							end
 							pin.tex:SetRotation(0)
-							pin.tex:SetSize(14, 14)
-							pin:SetSize(14, 14)
+							pin.glow:SetRotation(0)
+							pin.hi:SetRotation(0)
 						end
+
+						PositionPin(pin)
 
 						-- Build tooltip: name line
 						local nameText = pinInfo[4] or ""

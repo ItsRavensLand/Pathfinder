@@ -313,14 +313,7 @@ function QuestieMap.ProcessQueue()
 
             --? If you ever chanage this logic, make sure you change the logic in QuestieMap.utils:RescaleIcon function too!
             local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
-            local zoomModifier = 1
-            if detailScale and detailScale > 0 then
-                local zoomReduction = 1
-                if detailScale > 1 then
-                    zoomReduction = math.max(0.60, 1 - (detailScale - 1) * 0.15)
-                end
-                zoomModifier = (1 / detailScale) * zoomReduction
-            end
+            local zoomModifier = (detailScale and detailScale > 0) and (1 / detailScale) or 1
             local size = (16 * (frame.data.IconScale or 1) * (Questie.db.profile.globalScale or 0.7)) * scaleValue * zoomModifier;
             frame:SetSize(size, size)
             frame:SetScale(1)
