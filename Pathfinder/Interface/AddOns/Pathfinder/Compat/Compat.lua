@@ -1196,11 +1196,34 @@ local function isNamePlate(frame)
     return false
 end
 
+local function getNamePlateText(frame)
+    if not frame then return nil end
+    if frame.UnitFrame and frame.UnitFrame.Name and frame.UnitFrame.Name.GetText then
+        local elvName = frame.UnitFrame.Name:GetText()
+        if elvName and elvName ~= "" then return elvName end
+    end
+    if frame.name and frame.name.GetText then
+        local n = frame.name:GetText()
+        if n and n ~= "" then return n end
+    end
+    local fs = npFrames[frame]
+    if fs and fs ~= true and fs.GetText then
+        local n = fs:GetText()
+        if n and n ~= "" then return n end
+    end
+    local r7 = select(7, frame:GetRegions())
+    if r7 and r7.GetText then
+        local n = r7:GetText()
+        if n and n ~= "" then return n end
+    end
+    return nil
+end
+
 local function scanWorldFrameChildren(frame, ...)
 	if not frame then return end
 
 	if not npFrames[frame] and isNamePlate(frame) then
-        npFrames[frame] = select(7, frame:GetRegions())
+        npFrames[frame] = select(7, frame:GetRegions()) or true
 
         frame:HookScript("OnShow", QuestieCompat.NameplateCreated)
         frame:HookScript("OnHide", _QuestieNameplate.RemoveFrame)
@@ -1218,7 +1241,7 @@ function QuestieCompat.NameplateCreated(frame)
         return
     end
 
-    local name = npFrames[frame] and npFrames[frame]:GetText()
+    local name = getNamePlateText(frame)
     local key = name and npActiveQuestNPCs[name]
     if key then
         local icon, questText = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
@@ -1246,7 +1269,7 @@ function QuestieCompat.UpdateNameplate()
     end
 
     for frame in pairs(npFrames) do
-        local name = npFrames[frame] and npFrames[frame]:GetText()
+        local name = getNamePlateText(frame)
         local key = name and npActiveQuestNPCs[name]
 
         local icon, questText = key and _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key]) or nil
