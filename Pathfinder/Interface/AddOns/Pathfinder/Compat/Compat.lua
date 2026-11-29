@@ -456,7 +456,7 @@ function QuestieCompat.GetQuestLogTitle(questLogIndex)
     return questTitle, level, suggestedGroup, isHeader, isCollapsed, isComplete, isDaily and 2 or 1, questID
 end
 
-local MAX_QUEST_LOG_INDEX = MAX_QUESTLOG_QUESTS or 25
+local MAX_QUEST_LOG_INDEX = 75
 -- Returns the current quest log index of a quest by its ID.
 -- https://wowpedia.fandom.com/wiki/API_GetQuestLogIndexByID
 function QuestieCompat.GetQuestLogIndexByID(questId)
@@ -1308,8 +1308,10 @@ function QuestieCompat.NameplateCreated(frame)
     local f = _QuestieNameplate.GetFrame(frame)
     if not f then return end
     f.lastIcon = icon
-    f.lastText = questText
-    _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
+    if questText and questText ~= "" then
+        f.lastText = questText
+    end
+    _QuestieNameplate.UpdateFrameLayout(f, icon, f.lastText)
     f:Show()
 end
 
@@ -1329,10 +1331,12 @@ function QuestieCompat.UpdateNameplate()
 
         if icon then
             local f = _QuestieNameplate.GetFrame(frame)
-            if f.lastIcon ~= icon or f.lastText ~= questText then
-                f.lastIcon = icon
+            if questText and questText ~= "" then
                 f.lastText = questText
-                _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
+            end
+            if f.lastIcon ~= icon or (questText and questText ~= "") then
+                f.lastIcon = icon
+                _QuestieNameplate.UpdateFrameLayout(f, icon, f.lastText)
             end
             f:Show()
         else

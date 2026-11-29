@@ -56,8 +56,10 @@ function QuestieNameplate:NameplateCreated(token)
 
         local f = _QuestieNameplate.GetFrame(unitGUID)
         f.lastIcon = icon
-        f.lastText = questText
-        _QuestieNameplate.UpdateFrameLayout(f, icon, questText)
+        if questText and questText ~= "" then
+            f.lastText = questText
+        end
+        _QuestieNameplate.UpdateFrameLayout(f, icon, f.lastText)
         f:Show()
     end
 end
@@ -94,10 +96,12 @@ function QuestieNameplate:UpdateNameplate()
 
         if icon then
             local frame = _QuestieNameplate.GetFrame(guid)
-            if frame.lastIcon ~= icon or frame.lastText ~= questText then
-                frame.lastIcon = icon
+            if questText and questText ~= "" then
                 frame.lastText = questText
-                _QuestieNameplate.UpdateFrameLayout(frame, icon, questText)
+            end
+            if frame.lastIcon ~= icon or (questText and questText ~= "") then
+                frame.lastIcon = icon
+                _QuestieNameplate.UpdateFrameLayout(frame, icon, frame.lastText)
             end
             frame:Show()
         else
@@ -186,11 +190,8 @@ function QuestieNameplate:RedrawFrameIcon()
     local iconScale = Questie.db.profile.nameplateTargetFrameScale
     activeTargetFrame:SetWidth(16 * iconScale)
     activeTargetFrame:SetHeight(16 * iconScale)
-    local parent = activeTargetFrame:GetParent()
-    if parent then
-        activeTargetFrame:ClearAllPoints()
-        activeTargetFrame:SetPoint("RIGHT", parent, "LEFT", Questie.db.profile.nameplateTargetFrameX or 0, Questie.db.profile.nameplateTargetFrameY or 0)
-    end
+    activeTargetFrame:ClearAllPoints()
+    activeTargetFrame:SetPoint("RIGHT", Questie.db.profile.nameplateTargetFrameX or 0, Questie.db.profile.nameplateTargetFrameY or 0)
 end
 
 
@@ -269,6 +270,11 @@ function _QuestieNameplate.UpdateFrameLayout(frame, icon, questText)
     frame.Icon:SetWidth(iconSize)
     frame.Icon:SetHeight(iconSize)
 
+    -- If new questText is empty but frame already has a valid lastText, preserve it
+    if (not questText or questText == "") and frame.lastText and frame.lastText ~= "" then
+        questText = frame.lastText
+    end
+
     if questText and questText ~= "" then
         frame.Text:SetText(questText)
         frame.Text:Show()
@@ -325,7 +331,7 @@ function _QuestieNameplate.GetTargetFrameIconFrame()
     frame:EnableMouse(false)
 
     frame:ClearAllPoints()
-    frame:SetPoint("RIGHT", targetFrame, "LEFT", Questie.db.profile.nameplateTargetFrameX or 0, Questie.db.profile.nameplateTargetFrameY or 0)
+    frame:SetPoint("RIGHT", Questie.db.profile.nameplateTargetFrameX or 0, Questie.db.profile.nameplateTargetFrameY or 0)
 
     frame.Icon = frame:CreateTexture(nil, "ARTWORK")
     frame.Icon:ClearAllPoints()
@@ -374,6 +380,10 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
                 local title, _, _, _, _, _, isComp = GetQuestLogTitle(qIndex)
                 questTitle = title
                 isComplete = isComp
+            end
+
+            if not questTitle and questId and QuestieDB and QuestieDB.QueryQuestSingle then
+                questTitle = QuestieDB.QueryQuestSingle(questId, "name")
             end
 
             local isCompleted = false
@@ -431,9 +441,14 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
                 end
 
                 if icon then
-                    if not cur and obj.Needed and obj.Needed > 0 then
-                        cur = obj.Collected or 0
-                        max = obj.Needed
+                    if not cur and obj then
+                        if obj.Needed and obj.Needed > 0 then
+                            cur = obj.Collected or 0
+                            max = obj.Needed
+                        elseif obj.numRequired and obj.numRequired > 0 then
+                            cur = obj.numFulfilled or 0
+                            max = obj.numRequired
+                        end
                     end
 
                     local displayText = questTitle or ""
