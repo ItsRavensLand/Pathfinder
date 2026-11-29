@@ -724,7 +724,7 @@ end
 
 local function _both_ping_arrival(event, uid, range, distance, lastdistance)
     if TomTom.profile.arrow.enablePing then
-        PlaySoundFile("Interface\\AddOns\\TomTom\\Media\\ping.mp3")
+        PlaySoundFile("Interface\\AddOns\\Pathfinder\\TomTom\\Media\\ping.mp3")
     end
 end
 

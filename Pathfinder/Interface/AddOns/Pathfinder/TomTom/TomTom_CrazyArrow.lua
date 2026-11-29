@@ -108,7 +108,7 @@ wayframe:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 wayframe:RegisterEvent("PLAYER_STARTED_MOVING")
 
 wayframe.arrow = wayframe:CreateTexture(nil, "OVERLAY")
-wayframe.arrow:SetTexture("Interface\\Addons\\TomTom\\Images\\Arrow")
+wayframe.arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow")
 wayframe.arrow:SetAllPoints()
 
 local active_point, arrive_distance, showDownArrow, point_title
@@ -212,7 +212,7 @@ local function OnUpdate(self, elapsed)
 			if not showDownArrow then
 				arrow:SetHeight(70)
 				arrow:SetWidth(53)
-				arrow:SetTexture("Interface\\AddOns\\TomTom\\Images\\Arrow-UP")
+				arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow-UP")
 				arrow:SetVertexColor(goodR, goodG, goodB)
 				showDownArrow = true
 				cached_arrive = true
@@ -230,7 +230,7 @@ local function OnUpdate(self, elapsed)
 			if showDownArrow then
 				arrow:SetHeight(56)
 				arrow:SetWidth(42)
-				arrow:SetTexture("Interface\\AddOns\\TomTom\\Images\\Arrow")
+				arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow")
 				showDownArrow = false
 				cached_arrive = false
 			end
@@ -395,7 +395,7 @@ local function wayframe_OnEvent_LDB(self, event, arg1, ...)
 		if TomTom.db.profile.feeds.arrow then
 			local feed_crazy = ldb:NewDataObject("TomTom_CrazyArrow", {
 				type = "data source",
-				icon = "Interface\\Addons\\TomTom\\Images\\Arrow",
+				icon = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow",
 				text = "Crazy",
 				iconR = 1,
 				iconG = 1,
