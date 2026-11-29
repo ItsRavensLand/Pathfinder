@@ -83,8 +83,8 @@ function QuestieOptions.tabs.nameplate:Initialize()
                         disabled = function() return not Questie.db.profile.nameplateEnabled; end,
                         get = function(info) return QuestieOptions:GetProfileValue(info); end,
                         set = function (info, value)
-                            QuestieNameplate:RedrawIcons()
                             QuestieOptions:SetProfileValue(info, value)
+                            QuestieNameplate:RedrawIcons()
                         end,
                     },
                     nameplateSpacerY = {
@@ -109,8 +109,8 @@ function QuestieOptions.tabs.nameplate:Initialize()
                         disabled = function() return not Questie.db.profile.nameplateEnabled; end,
                         get = function(info) return QuestieOptions:GetProfileValue(info); end,
                         set = function (info, value)
-                            QuestieNameplate:RedrawIcons()
                             QuestieOptions:SetProfileValue(info, value)
+                            QuestieNameplate:RedrawIcons()
                         end,
                     },
                     Spacer_C = QuestieOptionsUtils:Spacer(1.45),

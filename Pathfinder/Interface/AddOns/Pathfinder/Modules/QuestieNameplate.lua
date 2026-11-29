@@ -108,9 +108,12 @@ end
 
 function QuestieNameplate:RedrawIcons()
     for _, frame in pairs(npFrames) do
-        local iconScale = Questie.db.profile.nameplateScale
+        local iconScale = Questie.db.profile.nameplateScale or 1
+        local parent = frame:GetParent()
+        local anchorFrame = (parent and parent.UnitFrame) or parent
 
-        frame:SetPoint("LEFT", Questie.db.profile.nameplateX, Questie.db.profile.nameplateY)
+        frame:ClearAllPoints()
+        frame:SetPoint("BOTTOM", anchorFrame, "TOP", Questie.db.profile.nameplateX or 0, (Questie.db.profile.nameplateY or 0) + 14)
         frame:SetWidth(16 * iconScale)
         frame:SetHeight(16 * iconScale)
     end
@@ -200,15 +203,30 @@ function _QuestieNameplate.GetFrame(guid)
         npFramesCount = npFramesCount + 1
     end
 
-    local iconScale = Questie.db.profile.nameplateScale
+    local iconScale = Questie.db.profile.nameplateScale or 1
+    local anchorFrame = (parent and parent.UnitFrame) or parent
 
-    frame:SetFrameStrata("LOW")
-    frame:SetFrameLevel(10)
+    local strata = "HIGH"
+    if anchorFrame and anchorFrame.GetFrameStrata then
+        local s = anchorFrame:GetFrameStrata()
+        if s and s ~= "UNKNOWN" then
+            strata = s
+        end
+    end
+    frame:SetFrameStrata(strata)
+
+    local level = 15
+    if anchorFrame and anchorFrame.GetFrameLevel then
+        level = anchorFrame:GetFrameLevel() + 5
+    end
+    frame:SetFrameLevel(level)
+
     frame:SetWidth(16 * iconScale)
     frame:SetHeight(16 * iconScale)
     frame:EnableMouse(false)
-    frame:SetParent(parent)
-    frame:SetPoint("LEFT", Questie.db.profile.nameplateX, Questie.db.profile.nameplateY)
+    frame:SetParent(anchorFrame)
+    frame:ClearAllPoints()
+    frame:SetPoint("BOTTOM", anchorFrame, "TOP", Questie.db.profile.nameplateX or 0, (Questie.db.profile.nameplateY or 0) + 14)
 
     frame.Icon = frame.Icon or frame:CreateTexture(nil, "ARTWORK")
     frame.Icon:ClearAllPoints()
@@ -266,6 +284,7 @@ function _QuestieNameplate.RemoveFrame(guid)
 
     table.insert(npUnusedFrames, npFrames[guid])
     npFrames[guid].Icon:SetTexture(nil) -- fix for overlapping icons
+    npFrames[guid].lastIcon = nil
     npFrames[guid]:Hide()
     npFrames[guid] = nil
 end
@@ -277,9 +296,17 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
     end
 
     for _, tooltip in pairs(tooltips) do
-        if tooltip.objective and tooltip.objective.Update then
+        if tooltip.questId and QuestiePlayer and QuestiePlayer.currentQuestlog and (not QuestiePlayer.currentQuestlog[tooltip.questId]) then
+            -- Quest not in current quest log, skip
+        elseif tooltip.objective and tooltip.objective.Update then
             tooltip.objective:Update() -- get latest qlog data if its outdated
-            if (not tooltip.objective.Completed) and tooltip.objective.Icon then
+            local isCompleted = tooltip.objective.Completed
+            if not isCompleted and tooltip.objective.Needed and tooltip.objective.Collected then
+                if tooltip.objective.Collected >= tooltip.objective.Needed then
+                    isCompleted = true
+                end
+            end
+            if (not isCompleted) and tooltip.objective.Icon then
                 -- If the tooltip icon is Questie.ICON_TYPE_OBJECT we use Questie.ICON_TYPE_LOOT because NPCs should never show
                 -- a cogwheel icon.
                 local iconType = tooltip.objective.Icon

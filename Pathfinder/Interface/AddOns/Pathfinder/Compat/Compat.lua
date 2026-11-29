@@ -1213,8 +1213,13 @@ local function scanWorldFrameChildren(frame, ...)
 end
 
 function QuestieCompat.NameplateCreated(frame)
-    local name = npFrames[frame]:GetText()
-    local key = npActiveQuestNPCs[name]
+    if IsInInstance and IsInInstance() then
+        _QuestieNameplate.RemoveFrame(frame)
+        return
+    end
+
+    local name = npFrames[frame] and npFrames[frame]:GetText()
+    local key = name and npActiveQuestNPCs[name]
     if key then
         local icon = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
 
@@ -1223,16 +1228,27 @@ function QuestieCompat.NameplateCreated(frame)
             f.Icon:SetTexture(icon)
             f.lastIcon = icon -- this is used to prevent updating the texture when it's already what it needs to be
             f:Show()
+        else
+            _QuestieNameplate.RemoveFrame(frame)
         end
+    else
+        _QuestieNameplate.RemoveFrame(frame)
     end
 end
 
 function QuestieCompat.UpdateNameplate()
-    for frame in pairs(npFrames) do
-        local name = npFrames[frame]:GetText()
-        local key = npActiveQuestNPCs[name]
+    if IsInInstance and IsInInstance() then
+        for frame in pairs(npFrames) do
+            _QuestieNameplate.RemoveFrame(frame)
+        end
+        return
+    end
 
-        local icon = _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key])
+    for frame in pairs(npFrames) do
+        local name = npFrames[frame] and npFrames[frame]:GetText()
+        local key = name and npActiveQuestNPCs[name]
+
+        local icon = key and _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key]) or nil
 
         if icon then
             local f = _QuestieNameplate.GetFrame(frame)
@@ -1241,6 +1257,7 @@ function QuestieCompat.UpdateNameplate()
                 f.lastIcon = icon
                 f.Icon:SetTexture(icon)
             end
+            f:Show()
         else
             -- tooltip removed but we still have the frame active, remove it
             _QuestieNameplate.RemoveFrame(frame)
