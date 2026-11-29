@@ -1199,7 +1199,7 @@ function QuestieOptionsUtils.SetPfQuestIcons(info, value)
         Questie.db.profile.ICON_TALK = Questie.icons["talk"]
         -- TODO remove these setting changes once we have a style selection window/frame
         Questie.db.profile.questObjectiveColors = false
-        Questie.db.profile.alwaysGlowMap = true
+        Questie.db.profile.alwaysGlowMap = false
         Questie.db.profile.questMinimapObjectiveColors = false
         Questie.db.profile.alwaysGlowMinimap = false
         Questie.db.profile.clusterLevelHotzone = 50
@@ -1251,12 +1251,7 @@ function QuestieOptionsUtils.DetermineTheme()
             Questie.db.profile.ICON_LOOT == Questie.icons["node"] and
             Questie.db.profile.ICON_EVENT == Questie.icons["node"] and
             Questie.db.profile.ICON_OBJECT == Questie.icons["node"] and
-            Questie.db.profile.ICON_TALK == Questie.icons["node"] and
-            Questie.db.profile.questObjectiveColors == true and
-            Questie.db.profile.alwaysGlowMap == false and
-            Questie.db.profile.questMinimapObjectiveColors == true and
-            Questie.db.profile.alwaysGlowMinimap == false and
-            Questie.db.profile.clusterLevelHotzone == 1)
+            Questie.db.profile.ICON_TALK == Questie.icons["node"])
             then
             Questie.db.profile.iconTheme = 'pfquest'
         elseif (Questie.db.profile.enableObjectives == true and
@@ -1264,12 +1259,7 @@ function QuestieOptionsUtils.DetermineTheme()
             Questie.db.profile.ICON_LOOT == Questie.icons["loot"] and
             Questie.db.profile.ICON_EVENT == Questie.icons["event"] and
             Questie.db.profile.ICON_OBJECT == Questie.icons["object"] and
-            Questie.db.profile.ICON_TALK == Questie.icons["talk"] and
-            Questie.db.profile.questObjectiveColors == optionsDefaults.profile.questObjectiveColors and
-            Questie.db.profile.alwaysGlowMap == optionsDefaults.profile.alwaysGlowMap and
-            Questie.db.profile.questMinimapObjectiveColors == optionsDefaults.profile.questMinimapObjectiveColors and
-            Questie.db.profile.alwaysGlowMinimap == optionsDefaults.profile.alwaysGlowMinimap and
-            Questie.db.profile.clusterLevelHotzone == optionsDefaults.profile.clusterLevelHotzone)
+            Questie.db.profile.ICON_TALK == Questie.icons["talk"])
             then
             Questie.db.profile.iconTheme = 'questie'
         else
@@ -1294,7 +1284,6 @@ function QuestieOptionsUtils.ExecuteTheme(info, value)
         Questie.db.profile.ICON_OBJECT = Questie.icons["object"]
         Questie.db.profile.ICON_TALK = Questie.icons["talk"]
         Questie.db.profile.questObjectiveColors = optionsDefaults.profile.questObjectiveColors
-        Questie.db.profile.alwaysGlowMap = optionsDefaults.profile.alwaysGlowMap
         Questie.db.profile.questMinimapObjectiveColors = optionsDefaults.profile.questMinimapObjectiveColors
         Questie.db.profile.alwaysGlowMinimap = optionsDefaults.profile.alwaysGlowMinimap
         Questie.db.profile.clusterLevelHotzone = optionsDefaults.profile.clusterLevelHotzone
@@ -1330,7 +1319,6 @@ function QuestieOptionsUtils.ExecuteTheme(info, value)
         Questie.db.profile.ICON_OBJECT = Questie.icons["object"]
         Questie.db.profile.ICON_TALK = Questie.icons["talk"]
         Questie.db.profile.questObjectiveColors = optionsDefaults.profile.questObjectiveColors
-        Questie.db.profile.alwaysGlowMap = optionsDefaults.profile.alwaysGlowMap
         Questie.db.profile.questMinimapObjectiveColors = optionsDefaults.profile.questMinimapObjectiveColors
         Questie.db.profile.alwaysGlowMinimap = optionsDefaults.profile.alwaysGlowMinimap
         Questie.db.profile.clusterLevelHotzone = optionsDefaults.profile.clusterLevelHotzone

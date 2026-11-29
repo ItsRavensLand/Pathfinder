@@ -41,7 +41,7 @@ function QuestieOptionsDefaults:Load()
             nameplateTargetFrameX = -30,
             nameplateTargetFrameY = 25,
             nameplateTargetFrameScale = 1.7,
-            alwaysGlowMap = true,
+            alwaysGlowMap = false,
             alwaysGlowMinimap = false,
             questObjectiveColors = false,
             questMinimapObjectiveColors = false,
