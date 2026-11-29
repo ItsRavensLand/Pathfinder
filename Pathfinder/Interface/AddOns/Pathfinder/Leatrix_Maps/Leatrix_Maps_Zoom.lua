@@ -837,7 +837,7 @@
 		WorldMapPlayer.Icon:SetSize(LeaMapsZoom.PLAYER_ARROW_SIZE, LeaMapsZoom.PLAYER_ARROW_SIZE)
 		WorldMapPlayer.Icon:SetPoint("CENTER", 0, 0)
 		WorldMapPlayer.Icon:SetTexture(
-			"Interface\\AddOns\\" .. ADDON_NAME .. "\\textures\\WorldMapArrow")
+			"Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps\\textures\\WorldMapArrow")
 
 		hooksecurefunc("WorldMapFrame_SetFullMapView",  LeaMapsZoom.SetupWorldMapFrame)
 		hooksecurefunc("WorldMapFrame_SetQuestMapView", LeaMapsZoom.SetupWorldMapFrame)
