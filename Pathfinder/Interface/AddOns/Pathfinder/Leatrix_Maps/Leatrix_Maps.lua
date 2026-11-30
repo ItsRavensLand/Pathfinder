@@ -1801,7 +1801,8 @@
 				end
 			end
 
-			local miniButton = LibStub("LibDataBroker-1.1"):NewDataObject("Leatrix_Maps", {
+			local ldb = LibStub("LibDataBroker-1.1", true)
+			local miniButton = ldb and (ldb:GetDataObjectByName("Leatrix_Maps") or ldb:NewDataObject("Leatrix_Maps", {
 				type = "data source",
 				text = "Leatrix Maps",
 				icon = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\HelpIcon-Bug",
@@ -1812,10 +1813,12 @@
 					if not tooltip or not tooltip.AddLine then return end
 					tooltip:AddLine("Leatrix Maps")
 				end,
-			})
+			}))
 
 			local icon = LibStub("LibDBIcon-1.0", true)
-			icon:Register("Leatrix_Maps", miniButton, LeaMapsDB)
+			if icon and miniButton and not icon:IsRegistered("Leatrix_Maps") then
+				icon:Register("Leatrix_Maps", miniButton, LeaMapsDB)
+			end
 
 			local function SetLibDBIconFunc()
 				if LeaMapsLC["ShowMinimapIcon"] == "On" then
