@@ -416,9 +416,6 @@
 			else
 				SetCVar("questPOI", "0")
 			end
-			if WorldMapQuestShowObjectives then
-				WorldMapQuestShowObjectives:SetChecked(LeaMapsLC["ShowObjectives"] == "On")
-			end
 		end
 
 		LeaMapsCB["ShowObjectives"]:HookScript("OnClick", DoShowObjectivesFunc)
@@ -1454,7 +1451,7 @@
 				if not pin then
 					pinCounter = pinCounter + 1
 					local n = "LeaMapsAtlasPOI" .. pinCounter
-					pin = CreateFrame("Button", n, WorldMapDetailFrame)
+					pin = CreateFrame("Button", n, WorldMapButton)
 					pin:SetSize(32, 32)
 					pin:RegisterForClicks("LeftButtonUp")
 					pin.tex = pin:CreateTexture(n .. "Texture", "BACKGROUND")
@@ -1494,20 +1491,11 @@
 			end
 
 			local function PositionPin(pin)
+				local zoom = WorldMapDetailFrame:GetScale()
+				if not zoom or zoom <= 0 then zoom = 1 end
+				pin:SetScale(1 / zoom)
 				pin:ClearAllPoints()
-				pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", pin.px, pin.py)
-				pin:SetScale(1)
-				local detailScale = WorldMapDetailFrame and WorldMapDetailFrame:GetScale() or 1
-				local zoomModifier = (detailScale and detailScale > 0) and (1 / detailScale) or 1
-				local w = (pin.baseW or 16) * zoomModifier
-				local h = (pin.baseH or 16) * zoomModifier
-				local hitW = (pin.hitW or pin.baseW or 16) * zoomModifier
-				local hitH = (pin.hitH or pin.baseH or 16) * zoomModifier
-				if pin.tex then
-					pin.tex:SetWidth(w)
-					pin.tex:SetHeight(h)
-				end
-				pin:SetSize(hitW, hitH)
+				pin:SetPoint("CENTER", WorldMapDetailFrame, "TOPLEFT", pin.px * zoom, pin.py * zoom)
 			end
 
 			local function RescaleAllPins()
@@ -1559,6 +1547,7 @@
 						local py = -(pinInfo[3] / 100) * mapH
 						-- Anchor CENTER since the pin is resized from atlas data
 						pin.px, pin.py = px, py
+						PositionPin(pin)
 
 						-- Apply atlas icon or fallback colored square
 						local atlasIcon = atlasIconData[pinInfo[6]]
@@ -1569,8 +1558,8 @@
 							local hitW, hitH = atlasIcon[8] or iw, atlasIcon[9] or ih
 							-- Zone crossing arrows carry their facing (radians) in field 12
 							local rot = (pType == "Arrow") and (pinInfo[12] or 0) or 0
-							pin.baseW, pin.baseH = iw, ih
-							pin.hitW, pin.hitH = hitW, hitH
+							pin:SetSize(hitW, hitH)
+							pin.tex:SetSize(iw, ih)
 							pin.tex:SetTexture(tex)
 							pin.tex:SetVertexColor(1, 1, 1, 1)
 							pin.tex:SetTexCoord(l, r, t, b)
@@ -1585,14 +1574,8 @@
 								pin.tex:SetRotation(rot)
 								pin.glow:SetRotation(rot)
 								pin.hi:SetRotation(rot)
-							else
-								pin.tex:SetRotation(0)
-								pin.glow:SetRotation(0)
-								pin.hi:SetRotation(0)
 							end
 						else
-							pin.baseW, pin.baseH = 14, 14
-							pin.hitW, pin.hitH = 14, 14
 							pin.tex:SetTexture(flatTex)
 							pin.tex:SetTexCoord(0, 1, 0, 1)
 							pin.glow:SetTexture("")
@@ -1606,11 +1589,9 @@
 								pin.tex:SetVertexColor(1, 1, 1, 1)
 							end
 							pin.tex:SetRotation(0)
-							pin.glow:SetRotation(0)
-							pin.hi:SetRotation(0)
+							pin.tex:SetSize(14, 14)
+							pin:SetSize(14, 14)
 						end
-
-						PositionPin(pin)
 
 						-- Build tooltip: name line
 						local nameText = pinInfo[4] or ""
@@ -1639,21 +1620,9 @@
 						pin.description = nil
 						pin.zoneCrossingMapID = (pType == "Arrow") and pinInfo[13] or nil
 
-						-- Tooltip and glow for 3.3.5 (WorldMapPOI_OnEnter is nil in 3.3.5)
-						pin:SetScript("OnEnter", function(self)
-							WorldMapTooltip:SetOwner(self, "ANCHOR_RIGHT")
-							WorldMapTooltip:ClearLines()
-							WorldMapTooltip:AddLine(self.name, 1, 1, 1)
-							if self.description and self.description ~= "" then
-								WorldMapTooltip:AddLine(self.description, 1, 0.82, 0, 1)
-							end
-							WorldMapTooltip:Show()
-							if self.glow then self.glow:SetAlpha(0.6) end
-						end)
-						pin:SetScript("OnLeave", function(self)
-							WorldMapTooltip:Hide()
-							if self.glow then self.glow:SetAlpha(0) end
-						end)
+						-- Tooltip and glow handled by Blizzard's WorldMapPOI handlers
+						pin:SetScript("OnEnter", WorldMapPOI_OnEnter)
+						pin:SetScript("OnLeave", WorldMapPOI_OnLeave)
 
 						-- Zone crossing click
 						pin:SetScript("OnMouseUp", function(self, btn)
@@ -2657,8 +2626,6 @@
 		LeaMapsCB[name] = CfgBtn
 		CfgBtn:SetWidth(20)
 		CfgBtn:SetHeight(20)
-		-- Pathfinder: anchor Questie/Leatrix world map settings button to WorldMapFrame
-		-- so it does not drift during zoom. Use WorldMapFrame anchor when available.
 		local anchorParent = (WorldMapFrame and parent == WorldMapFrame) and WorldMapFrame or parent.f
 		CfgBtn:SetPoint("LEFT", anchorParent, "RIGHT", 0, 0)
 
