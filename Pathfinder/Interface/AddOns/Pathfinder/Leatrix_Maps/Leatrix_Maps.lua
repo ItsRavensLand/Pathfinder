@@ -152,7 +152,7 @@
 
 	-- Atlas texture and UVs from WDM
 	-- Format: {width, height, left, right, top, bottom, texture, hitWidth, hitHeight}
-	local wdmAtlasTex = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\objecticonsatlas.tga"
+	local wdmAtlasTex = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\objecticonsatlas"
 	local arrowTex    = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\ZoneCrossingArrow"
 	local flatTex     = "Interface\\ChatFrame\\ChatFrameBackground"
 	local atlasIconData = {
@@ -164,7 +164,7 @@
 		["TaxiNode_Continent_Alliance"] = {28, 28, 0.778320,  0.840820,  0.127930, 0.190430},
 		["TaxiNode_Continent_Horde"]    = {28, 28, 0.907227,  0.969727,  0.127930, 0.190430},
 		["TaxiNode_Continent_Neutral"]  = {28, 28, 0.133789,  0.196289,  0.256836, 0.319336},
-		["Spirit"]                      = {32, 32, 827/1024,  859/1024,  655/1024, 687/1024, "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\objecticonsatlas2.tga"},
+		["Spirit"]                      = {32, 32, 827/1024,  859/1024,  655/1024, 687/1024, "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\objecticonsatlas2"},
 		-- Zone crossing arrows use their own texture (SetRotation discards SetTexCoord regions)
 		["Arrow"]                       = {64, 64, 0, 1, 0, 1, arrowTex, 33, 39},
 	}
