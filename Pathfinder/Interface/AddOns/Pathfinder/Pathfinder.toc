@@ -83,10 +83,6 @@ Localization\l10n.lua
 Localization\Translations\Translations.xml
 Localization\lookups\lookupQuestCategories.lua
 Localization\lookups\lookupZones.lua
-Localization\lookups\Wotlk\lookupItems\lookupItems.xml
-Localization\lookups\Wotlk\lookupNpcs\lookupNpcs.xml
-Localization\lookups\Wotlk\lookupObjects\lookupObjects.xml
-Localization\lookups\Wotlk\lookupQuests\lookupQuests.xml
 Modules\Libs\QuestieLib.lua
 Modules\Libs\QuestieSerializer.lua
 Modules\Libs\QuestieCombatQueue.lua
@@ -173,6 +169,5 @@ Modules\Options\TrackerTab\QuestieOptionsTracker.lua
 Modules\QuestieCleanup.lua
 Modules\QuestieProfiler.lua
 
-## ---- Pathfinder additions ----
-Modules\ContinentLoader.lua
+## ---- Pathfinder entry point ----
 Questie.lua

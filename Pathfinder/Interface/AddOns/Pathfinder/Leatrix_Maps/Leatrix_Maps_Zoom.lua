@@ -24,7 +24,7 @@
 	LeaMapsZoom.worldmapPoiMaxY = nil
 
 	LeaMapsZoom.PLAYER_ARROW_SIZE = 16
-	LeaMapsZoom.GROUP_ICON_SIZE = 20
+	LeaMapsZoom.GROUP_ICON_SIZE = 12
 
 	LeaMapsZoom.ENABLEPERSISTZOOM_DEFAULT  = false
 	LeaMapsZoom.ENABLEOLDPARTYICONS_DEFAULT = false

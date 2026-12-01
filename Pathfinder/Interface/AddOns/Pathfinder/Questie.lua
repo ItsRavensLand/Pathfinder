@@ -21,6 +21,42 @@ local TrackerBaseFrame = QuestieLoader:ImportModule("TrackerBaseFrame")
 local QuestieValidateGameCache = QuestieLoader:ImportModule("QuestieValidateGameCache")
 ---@type QuestieLib
 local QuestieLib = QuestieLoader:ImportModule("QuestieLib");
+---@type QuestieSlash
+local QuestieSlash = QuestieLoader:ImportModule("QuestieSlash");
+
+local function PathfinderOnSlash(input)
+    input = string.trim(input or "", " ")
+    local cmd = string.lower(input)
+
+    if cmd == "" or cmd == "quest" then
+        QuestieSlash.HandleCommands("")
+        return
+    elseif cmd == "map" then
+        if SlashCmdList and SlashCmdList["Leatrix_Maps"] then
+            SlashCmdList["Leatrix_Maps"]("")
+        else
+            print("|cff00ff00[Pathfinder]|r Map settings are not ready yet.")
+        end
+        return
+    elseif cmd == "arrow" then
+        if SlashCmdList and SlashCmdList["TOMTOM"] then
+            SlashCmdList["TOMTOM"]("")
+        else
+            print("|cff00ff00[Pathfinder]|r Waypoint arrow settings are not ready yet.")
+        end
+        return
+    elseif cmd == "help" or cmd == "?" then
+        print("|cff00ff00[Pathfinder]|r Commands:")
+        print("  |cffffff00/pf|r or |cffffff00/pf quest|r - Open Quest settings")
+        print("  |cffffff00/pf map|r - Open Leatrix Maps settings")
+        print("  |cffffff00/pf arrow|r - Open TomTom arrow settings")
+        print("  |cffffff00/way [zone] x y [desc]|r - Set a waypoint")
+        print("  |cffffff00/pf <questie cmd>|r - Forward to Questie (e.g. toggle, tracker, journey)")
+        return
+    end
+
+    QuestieSlash.HandleCommands(input)
+end
 
 function Questie:OnInitialize()
     -- This has to happen OnInitialize to be available asap
@@ -33,27 +69,10 @@ function Questie:OnInitialize()
 
     QuestieEventHandler:RegisterEarlyEvents()
 
-    -- Pathfinder: immediate lifecycle + slash feedback
-    if not PathfinderFeedbackFrame then
-        PathfinderFeedbackFrame = CreateFrame("Frame", "PathfinderFeedbackFrame", nil)
-        PathfinderFeedbackFrame:RegisterEvent("ADDON_LOADED")
-        PathfinderFeedbackFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-        PathfinderFeedbackFrame:SetScript("OnEvent", function(self, event, ...)
-            if event == "ADDON_LOADED" and (...) == "Blizzard_WorldMap" then
-                -- WorldMap is ready; pins/features initialize safely on PLAYER_ENTERING_WORLD
-            elseif event == "PLAYER_ENTERING_WORLD" then
-                -- Pins/features initialize safely here
-            end
-        end)
-    end
-
-    -- Slash commands give immediate feedback if the Lua runtime is executing our code
     local addon = self or Questie
     if addon and addon.RegisterChatCommand then
-        addon:RegisterChatCommand("pathfinder", PathfinderFeedbackOnSlash)
-        addon:RegisterChatCommand("pf", PathfinderFeedbackOnSlash)
-        addon:RegisterChatCommand("questieclassic", PathfinderFeedbackOnSlash)
-        addon:RegisterChatCommand("questie", PathfinderFeedbackOnSlash)
+        addon:RegisterChatCommand("pathfinder", PathfinderOnSlash)
+        addon:RegisterChatCommand("pf", PathfinderOnSlash)
     end
 end
 
@@ -70,20 +89,6 @@ function Questie:OnDisable()
     if Questie.IsWotlk or QuestieCompat.Is335 then
         -- Called when the addon is disabled
         WatchFrame:Show()
-    end
-end
-
-function PathfinderFeedbackOnSlash(input)
-    input = string.trim(input, " ")
-    if input == "" or not input then
-        print("|cff00ff00[Pathfinder]|r Addon is active and initialized.")
-        return
-    end
-    -- Forward known subcommands to Questie's own handler when present
-    if QuestieSlash and QuestieSlash.HandleCommands then
-        QuestieSlash.HandleCommands(input)
-    else
-        print("|cff00ff00[Pathfinder]|r Unrecognised subcommand: " .. tostring(input))
     end
 end
 
@@ -132,7 +137,9 @@ end
 function Questie:GetClassColor(class)
     class = string.lower(class);
 
-    if class == 'druid' then
+    if class == 'deathknight' then
+        return '|cFFC41F3B';
+    elseif class == 'druid' then
         return '|cFFFF7D0A';
     elseif class == 'hunter' then
         return '|cFFABD473';

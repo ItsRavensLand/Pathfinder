@@ -1284,16 +1284,16 @@
 
 			LeaMapsLC:MakeTx(classFrame, "Settings", 16, -72)
 			LeaMapsLC:MakeWD(classFrame, "Set the group icon size.", 16, -92)
-			LeaMapsLC:MakeSL(classFrame, "ClassIconSize", "Group Icons", "Drag to set the group icon size.", 20, 80, 1, 36, -142, "%.0f")
+			LeaMapsLC:MakeSL(classFrame, "ClassIconSize", "Group Icons", "Drag to set the group icon size.", 8, 40, 1, 36, -142, "%.0f")
 
 			local prevIcon = classFrame:CreateTexture(nil, "ARTWORK")
 			prevIcon:SetPoint("CENTER", classFrame, "TOPLEFT", 240, -152)
 			prevIcon:SetTexture("Interface\\AddOns\\" .. void .. "\\Leatrix_Maps\\Leatrix_Maps_Icon")
-			prevIcon:SetSize(30, 30)
+			prevIcon:SetSize(12, 12)
 			prevIcon:SetVertexColor(0.78, 0.61, 0.43, 1)
 
 			local function SetIconSize()
-				LeaMapsCB["ClassIconSize"].f:SetText(LeaMapsLC["ClassIconSize"] .. " (" .. string.format("%.0f%%", LeaMapsLC["ClassIconSize"] / 20 * 100) .. ")")
+				LeaMapsCB["ClassIconSize"].f:SetText(LeaMapsLC["ClassIconSize"] .. " (" .. string.format("%.0f%%", LeaMapsLC["ClassIconSize"] / 12 * 100) .. ")")
 				LeaMapsZoom.SetGroupIconSize(LeaMapsLC["ClassIconSize"])
 				prevIcon:SetSize(LeaMapsLC["ClassIconSize"], LeaMapsLC["ClassIconSize"])
 			end
@@ -1307,14 +1307,14 @@
 			end)
 
 			classFrame.r:HookScript("OnClick", function()
-				LeaMapsLC["ClassIconSize"] = 20
+				LeaMapsLC["ClassIconSize"] = 12
 				SetIconSize()
 				classFrame:Hide(); classFrame:Show()
 			end)
 
 			LeaMapsCB["UseClassIconsBtn"]:HookScript("OnClick", function()
 				if IsShiftKeyDown() and IsControlKeyDown() then
-					LeaMapsLC["ClassIconSize"] = 27
+					LeaMapsLC["ClassIconSize"] = 12
 					SetIconSize()
 					if classFrame:IsShown() then classFrame:Hide(); classFrame:Show(); end
 				else
@@ -2977,7 +2977,7 @@
 			LeaMapsLC:LoadVarChk("EnlargePlayerArrow", "On")
 			LeaMapsLC:LoadVarNum("PlayerArrowSize", 27, 16, 64)
 			LeaMapsLC:LoadVarChk("UseClassIcons", "On")
-			LeaMapsLC:LoadVarNum("ClassIconSize", 20, 20, 80)
+			LeaMapsLC:LoadVarNum("ClassIconSize", 12, 8, 40)
 			LeaMapsLC:LoadVarChk("RememberZoom", "On")
 			LeaMapsLC:LoadVarChk("IncreaseZoom", "Off")
 			LeaMapsLC:LoadVarNum("IncreaseZoomMax", 2, 1, 6)
