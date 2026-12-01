@@ -96,12 +96,11 @@ function QuestieNameplate:UpdateNameplate()
 
         if icon then
             local frame = _QuestieNameplate.GetFrame(guid)
-            if questText and questText ~= "" then
-                frame.lastText = questText
-            end
-            if frame.lastIcon ~= icon or (questText and questText ~= "") then
+            local newText = (questText and questText ~= "") and questText or frame.lastText
+            if frame.lastIcon ~= icon or frame.lastText ~= newText then
                 frame.lastIcon = icon
-                _QuestieNameplate.UpdateFrameLayout(frame, icon, frame.lastText)
+                frame.lastText = newText
+                _QuestieNameplate.UpdateFrameLayout(frame, icon, newText)
             end
             frame:Show()
         else
@@ -279,10 +278,11 @@ function _QuestieNameplate.UpdateFrameLayout(frame, icon, questText)
         frame.Text:SetText(questText)
         frame.Text:Show()
         local textWidth = frame.Text:GetStringWidth() or 0
+        local textHeight = frame.Text:GetStringHeight() or 0
         local totalWidth = textWidth + 4 + iconSize
 
         frame:SetWidth(totalWidth)
-        frame:SetHeight(math.max(16, iconSize))
+        frame:SetHeight(math.max(16, iconSize, textHeight))
 
         frame.Text:ClearAllPoints()
         frame.Text:SetPoint("LEFT", frame, "LEFT", 0, 0)
@@ -360,10 +360,14 @@ function _QuestieNameplate.RemoveFrame(guid)
 end
 
 ---@param tooltips table<string, table>
-function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the first valid (incomplete) icon from the specified tooltip, or nil if there is none
+function _QuestieNameplate.GetValidIcon(tooltips) -- collects all valid (incomplete) quest objectives for this mob
     if (not tooltips) then
         return
     end
+
+    local firstIcon = nil
+    local entries = {}
+    local seen = {}
 
     for _, tooltip in pairs(tooltips) do
         local questId = tooltip.questId
@@ -441,6 +445,10 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
                 end
 
                 if icon then
+                    if not firstIcon then
+                        firstIcon = icon
+                    end
+
                     if not cur and obj then
                         if obj.Needed and obj.Needed > 0 then
                             cur = obj.Collected or 0
@@ -456,9 +464,31 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- helper function to get the 
                         displayText = displayText .. " (" .. cur .. "/" .. max .. ")"
                     end
 
-                    return icon, displayText
+                    local dedupKey = tostring(questId or "") .. ":" .. tostring(obj.Index or displayText)
+                    if displayText ~= "" and not seen[dedupKey] then
+                        seen[dedupKey] = true
+                        entries[#entries + 1] = {
+                            sortKey = (questId or 0) * 100 + (obj.Index or 0),
+                            text = displayText,
+                        }
+                    end
                 end
             end
         end
     end
+
+    if not firstIcon then
+        return nil
+    end
+
+    if #entries > 1 then
+        table.sort(entries, function(a, b) return a.sortKey < b.sortKey end)
+    end
+
+    local lines = {}
+    for i = 1, #entries do
+        lines[i] = entries[i].text
+    end
+
+    return firstIcon, table.concat(lines, "\n")
 end
