@@ -1288,7 +1288,7 @@
 
 			local prevIcon = classFrame:CreateTexture(nil, "ARTWORK")
 			prevIcon:SetPoint("CENTER", classFrame, "TOPLEFT", 240, -152)
-			prevIcon:SetTexture("Interface\\AddOns\\Leatrix_Maps\\Leatrix_Maps_Icon")
+			prevIcon:SetTexture("Interface\\AddOns\\" .. void .. "\\Leatrix_Maps\\Leatrix_Maps_Icon")
 			prevIcon:SetSize(30, 30)
 			prevIcon:SetVertexColor(0.78, 0.61, 0.43, 1)
 

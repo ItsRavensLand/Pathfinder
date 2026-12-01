@@ -453,6 +453,16 @@
 
 		WorldMapPlayer:SetParent(WorldMapDetailFrame)
 
+		local unitLevel = (WorldMapButton:GetFrameLevel() or 0) + 10
+		for i = 1, MAX_PARTY_MEMBERS do
+			local f = _G["WorldMapParty" .. i]
+			if f and f:GetFrameLevel() < unitLevel then f:SetFrameLevel(unitLevel) end
+		end
+		for i = 1, MAX_RAID_MEMBERS do
+			local f = _G["WorldMapRaid" .. i]
+			if f and f:GetFrameLevel() < unitLevel then f:SetFrameLevel(unitLevel) end
+		end
+
 		-- Questie parents its map button to WorldMapButton, which now zooms; re-pin after every Questie layout pass
 		local questieButton = Questie_WorldMapButton
 		if questieButton then
@@ -802,7 +812,7 @@
 			partyMemberFrame.colorIcon = partyMemberFrame:CreateTexture(nil, "ARTWORK")
 			partyMemberFrame.colorIcon:SetSize(LeaMapsZoom.GROUP_ICON_SIZE, LeaMapsZoom.GROUP_ICON_SIZE)
 			partyMemberFrame.colorIcon:SetPoint("CENTER")
-			partyMemberFrame.colorIcon:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps_Icon")
+			partyMemberFrame.colorIcon:SetTexture("Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps\\Leatrix_Maps_Icon")
 			partyMemberFrame.icon:Hide()
 		end
 	end
