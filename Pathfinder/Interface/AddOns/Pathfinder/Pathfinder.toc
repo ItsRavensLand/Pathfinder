@@ -16,6 +16,7 @@ Leatrix_Maps\Leatrix_Maps_Icons.lua
 Leatrix_Maps\Leatrix_Maps_Reveal.lua
 Leatrix_Maps\Leatrix_Maps_Zoom.lua
 Leatrix_Maps\Leatrix_Maps.lua
+Leatrix_Maps\Leatrix_Maps_GroupBox.lua
 
 ## ---- TomTom (waypoints / CrazyArrow) ----
 TomTom\libs\Astrolabe\Load.xml
