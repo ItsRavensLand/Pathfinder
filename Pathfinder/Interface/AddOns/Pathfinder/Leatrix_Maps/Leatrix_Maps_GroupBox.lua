@@ -207,6 +207,7 @@ local function ShowMemberTooltip(btn)
         tip:AddLine("Click to view on map", 0.0, 1.0, 0.4)
     end
 
+    tip:SetFrameStrata("TOOLTIP")
     tip:Show()
 end
 
@@ -224,7 +225,10 @@ local function GetOrCreateButton(index)
 
     btn = CreateFrame("Button", nil, box)
     btn:SetSize(ICON_SIZE, ICON_SIZE)
+    btn:EnableMouse(true)
     btn:RegisterForClicks("LeftButtonUp")
+    btn:SetFrameStrata("FULLSCREEN_DIALOG")
+    btn:SetFrameLevel(box:GetFrameLevel() + 2)
 
     -- Soft class-colored outer glow
     local glow = btn:CreateTexture(nil, "BACKGROUND")
@@ -339,21 +343,34 @@ local function UpdateGroupBox()
     if width < 72 then width = 72 end
     local height = PAD_TOP + rows * ICON_SIZE + (rows - 1) * ICON_GAP + PAD_BOTTOM
     box:SetSize(width, height)
-    local parent = box:GetParent()
-    if parent then
-        box:SetFrameLevel((parent:GetFrameLevel() or 10) + 50)
+
+    -- Keep box and buttons lifted above WorldMapButton (which eats mouse events)
+    local baseLevel = math.max(
+        (WorldMapButton and WorldMapButton:GetFrameLevel() or 0),
+        (WorldMapFrame and WorldMapFrame:GetFrameLevel() or 0),
+        (WorldMapScrollFrame and WorldMapScrollFrame:GetFrameLevel() or 0)
+    ) + 100
+    box:SetFrameStrata("FULLSCREEN_DIALOG")
+    box:SetFrameLevel(baseLevel)
+    for i = 1, count do
+        if buttons[i] then
+            buttons[i]:SetFrameStrata("FULLSCREEN_DIALOG")
+            buttons[i]:SetFrameLevel(baseLevel + 2)
+        end
     end
     box:Show()
 end
 
 local function InitGroupBox()
     if box then return end
-    local parent = WorldMapScrollFrame or WorldMapFrame
+    local parent = WorldMapFrame or WorldMapScrollFrame
     if not parent then return end
+    local anchor = WorldMapScrollFrame or WorldMapFrame
 
     box = CreateFrame("Frame", "PathfinderGroupBox", parent)
-    box:SetFrameLevel((parent:GetFrameLevel() or 10) + 50)
-    box:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 8, 28)
+    box:SetFrameStrata("FULLSCREEN_DIALOG")
+    box:SetFrameLevel((WorldMapButton and WorldMapButton:GetFrameLevel() or 10) + 100)
+    box:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 8, 28)
     box:EnableMouse(true)
     box:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
