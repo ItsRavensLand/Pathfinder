@@ -67,18 +67,43 @@
 	local QUESTIE_BUTTON_SHIFT_LEFT = 24
 
 	local function pinQuestieWorldMapButton(button)
+		if not button or not WorldMapScrollFrame then return end
+		if button.leaMapsPinning then return end
+		button.leaMapsPinning = true
+
 		local point, relativeFrame, relativePoint, offsetX, offsetY = button:GetPoint(1)
-		if not point or relativeFrame == WorldMapScrollFrame then return end
-		if point:find("RIGHT") then
-			offsetX = offsetX - QUESTIE_BUTTON_SHIFT_LEFT
+		if not point then
+			point, relativePoint, offsetX, offsetY = "TOPRIGHT", "TOPRIGHT", -4, -4
 		end
-		local frameLevel = button:GetFrameLevel()
-		if button:GetParent() ~= WorldMapScrollFrame then
-			button:SetParent(WorldMapScrollFrame)
+		if relativeFrame ~= WorldMapScrollFrame then
+			if point:find("RIGHT") then
+				offsetX = (offsetX or 0) - QUESTIE_BUTTON_SHIFT_LEFT
+			end
+			if button:GetParent() ~= WorldMapScrollFrame then
+				button:SetParent(WorldMapScrollFrame)
+			end
+			button:ClearAllPoints()
+			button:SetPoint(point, WorldMapScrollFrame, relativePoint or point, offsetX or 0, offsetY or 0)
 		end
-		button:ClearAllPoints()
-		button:SetPoint(point, WorldMapScrollFrame, relativePoint, offsetX, offsetY)
-		button:SetFrameLevel(frameLevel)
+
+		local topLevel = math.max(
+			(WorldMapButton and WorldMapButton:GetFrameLevel() or 0),
+			(WorldMapScrollFrame:GetFrameLevel() or 0)
+		) + 100
+		button:SetFrameStrata("FULLSCREEN_DIALOG")
+		button:SetFrameLevel(topLevel)
+		button.leaMapsPinning = false
+	end
+
+	function LeaMapsZoom.PinQuestieWorldMapButton(btn)
+		local questieButton = btn or _G.Questie_WorldMapButton
+		if not questieButton then return end
+		if not questieButton.leaMapsPinHooked then
+			questieButton.leaMapsPinHooked = true
+			hooksecurefunc(questieButton, "SetScale", pinQuestieWorldMapButton)
+			hooksecurefunc(questieButton, "SetPoint", pinQuestieWorldMapButton)
+		end
+		pinQuestieWorldMapButton(questieButton)
 	end
 
 	local function resizePOI(poiButton)
@@ -463,14 +488,13 @@
 			if f and f:GetFrameLevel() < unitLevel then f:SetFrameLevel(unitLevel) end
 		end
 
-		-- Questie parents its map button to WorldMapButton, which now zooms; re-pin after every Questie layout pass
-		local questieButton = Questie_WorldMapButton
-		if questieButton then
-			if not questieButton.leaMapsPinHooked then
-				questieButton.leaMapsPinHooked = true
-				hooksecurefunc(questieButton, "SetScale", pinQuestieWorldMapButton)
-			end
-			pinQuestieWorldMapButton(questieButton)
+		-- Questie parents its map button to WorldMapButton, which now zooms; re-pin now and on every map show
+		LeaMapsZoom.PinQuestieWorldMapButton()
+		if not WorldMapFrame.leaMapsQuestieBtnHooked then
+			WorldMapFrame.leaMapsQuestieBtnHooked = true
+			WorldMapFrame:HookScript("OnShow", function()
+				LeaMapsZoom.PinQuestieWorldMapButton()
+			end)
 		end
 
 		updatePointRelativeTo(WorldMapQuestScrollFrame,       WorldMapScrollFrame)

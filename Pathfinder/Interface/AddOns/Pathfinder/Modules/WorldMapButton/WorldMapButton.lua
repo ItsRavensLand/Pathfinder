@@ -22,6 +22,10 @@ function WorldMapButton.Initialize()
     Questie.WorldMap = {
         Button = mapButton
     }
+
+    if LeaMapsZoom and LeaMapsZoom.PinQuestieWorldMapButton then
+        LeaMapsZoom.PinQuestieWorldMapButton(mapButton)
+    end
 end
 
 ---@param shouldShow boolean
