@@ -11,8 +11,8 @@ local ICON_TEXTURE = "Interface\\AddOns\\" .. (ADDON_NAME or "Pathfinder") .. "\
 
 local MAX_COLS = 5
 local ICON_SIZE = 20
-local ICON_GAP = 4
-local PAD = 6
+local ICON_GAP = 1
+local PAD = 3
 
 local zoneNameToMap = nil
 
