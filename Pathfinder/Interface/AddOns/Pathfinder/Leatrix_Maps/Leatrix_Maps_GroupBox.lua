@@ -10,11 +10,9 @@ local ADDON_NAME = ...
 local ICON_TEXTURE = "Interface\\AddOns\\" .. (ADDON_NAME or "Pathfinder") .. "\\Leatrix_Maps\\Leatrix_Maps_Icon"
 
 local MAX_COLS = 5
-local ICON_SIZE = 16
+local ICON_SIZE = 20
 local ICON_GAP = 4
-local PAD_X = 8
-local PAD_TOP = 20
-local PAD_BOTTOM = 7
+local PAD = 6
 
 local zoneNameToMap = nil
 
@@ -269,8 +267,6 @@ local function UpdateGroupBox()
         return
     end
 
-    box.title:SetText(groupType .. " (" .. count .. ")")
-
     local cols = count < MAX_COLS and count or MAX_COLS
     local rows = math.ceil(count / MAX_COLS)
 
@@ -284,8 +280,8 @@ local function UpdateGroupBox()
 
         btn:ClearAllPoints()
         btn:SetPoint("TOPLEFT", box, "TOPLEFT",
-            PAD_X + col * (ICON_SIZE + ICON_GAP),
-            -(PAD_TOP + row * (ICON_SIZE + ICON_GAP)))
+            PAD + col * (ICON_SIZE + ICON_GAP),
+            -(PAD + row * (ICON_SIZE + ICON_GAP)))
 
         local color = (m.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.classFile]) or { r = 0.8, g = 0.8, b = 0.8 }
         local alpha = (m.online and not m.isDead) and 1.0 or 0.35
@@ -298,9 +294,8 @@ local function UpdateGroupBox()
         buttons[i]:Hide()
     end
 
-    local width = PAD_X * 2 + cols * ICON_SIZE + (cols - 1) * ICON_GAP
-    if width < 72 then width = 72 end
-    local height = PAD_TOP + rows * ICON_SIZE + (rows - 1) * ICON_GAP + PAD_BOTTOM
+    local width = PAD * 2 + cols * ICON_SIZE + (cols - 1) * ICON_GAP
+    local height = PAD * 2 + rows * ICON_SIZE + (rows - 1) * ICON_GAP
     box:SetSize(width, height)
 
     -- Keep box and buttons lifted above WorldMapButton (which eats mouse events)
@@ -340,11 +335,6 @@ local function InitGroupBox()
     })
     box:SetBackdropColor(0.06, 0.06, 0.08, 0.82)
     box:SetBackdropBorderColor(0.28, 0.28, 0.34, 0.9)
-
-    local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    title:SetPoint("TOPLEFT", box, "TOPLEFT", PAD_X, -5)
-    title:SetTextColor(0.85, 0.85, 0.9, 1)
-    box.title = title
 
     box:Hide()
 
