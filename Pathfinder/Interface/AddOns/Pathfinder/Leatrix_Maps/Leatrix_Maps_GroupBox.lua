@@ -160,8 +160,9 @@ local function ShowMemberTooltip(btn)
     local m = btn.memberData
     if not m then return end
 
-    local tip = WorldMapTooltip or GameTooltip
-    tip:SetOwner(btn, "ANCHOR_RIGHT")
+    -- Use GameTooltip (not WorldMapTooltip, which Blizzard's WorldMap OnUpdate hides every frame)
+    local tip = GameTooltip
+    tip:SetOwner(btn, "ANCHOR_TOPLEFT")
     tip:ClearLines()
 
     local color = (m.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.classFile]) or { r = 1, g = 1, b = 1 }
@@ -208,11 +209,11 @@ local function ShowMemberTooltip(btn)
     end
 
     tip:SetFrameStrata("TOOLTIP")
+    tip:SetFrameLevel(999)
     tip:Show()
 end
 
 local function HideMemberTooltip()
-    if WorldMapTooltip then WorldMapTooltip:Hide() end
     if GameTooltip then GameTooltip:Hide() end
 end
 
@@ -230,43 +231,18 @@ local function GetOrCreateButton(index)
     btn:SetFrameStrata("FULLSCREEN_DIALOG")
     btn:SetFrameLevel(box:GetFrameLevel() + 2)
 
-    -- Soft class-colored outer glow
-    local glow = btn:CreateTexture(nil, "BACKGROUND")
-    glow:SetPoint("TOPLEFT", -3, 3)
-    glow:SetPoint("BOTTOMRIGHT", 3, -3)
-    glow:SetTexture(ICON_TEXTURE)
-    glow:SetBlendMode("ADD")
-    btn.glow = glow
-
-    -- Main class-colored orb
+    -- Pure Leatrix Maps class-colored circle icon (exact same texture as map teammate dots)
     local tex = btn:CreateTexture(nil, "ARTWORK")
     tex:SetAllPoints()
     tex:SetTexture(ICON_TEXTURE)
     btn.tex = tex
 
-    -- Luminous inner core for a rich, shiny orb look
-    local core = btn:CreateTexture(nil, "OVERLAY")
-    core:SetSize(ICON_SIZE * 0.65, ICON_SIZE * 0.65)
-    core:SetPoint("CENTER", 0, 0)
-    core:SetTexture(ICON_TEXTURE)
-    core:SetBlendMode("ADD")
-    btn.core = core
-
-    -- Top-left glossy specular highlight
-    local shine = btn:CreateTexture(nil, "OVERLAY")
-    shine:SetSize(ICON_SIZE * 0.38, ICON_SIZE * 0.38)
-    shine:SetPoint("TOPLEFT", btn, "TOPLEFT", 3, -2)
-    shine:SetTexture(ICON_TEXTURE)
-    shine:SetBlendMode("ADD")
-    shine:SetVertexColor(1, 1, 1, 0.72)
-    btn.shine = shine
-
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetPoint("TOPLEFT", -3, 3)
-    hl:SetPoint("BOTTOMRIGHT", 3, -3)
+    hl:SetPoint("TOPLEFT", -2, 2)
+    hl:SetPoint("BOTTOMRIGHT", 2, -2)
     hl:SetTexture(ICON_TEXTURE)
     hl:SetBlendMode("ADD")
-    hl:SetVertexColor(1, 1, 1, 0.55)
+    hl:SetVertexColor(1, 1, 1, 0.45)
 
     btn:SetScript("OnEnter", ShowMemberTooltip)
     btn:SetScript("OnLeave", HideMemberTooltip)
@@ -312,25 +288,8 @@ local function UpdateGroupBox()
             -(PAD_TOP + row * (ICON_SIZE + ICON_GAP)))
 
         local color = (m.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.classFile]) or { r = 0.8, g = 0.8, b = 0.8 }
-        local active = m.online and not m.isDead
-        if active then
-            btn.tex:SetVertexColor(color.r, color.g, color.b, 1.0)
-            btn.glow:SetVertexColor(color.r, color.g, color.b, 0.42)
-            btn.glow:Show()
-            btn.core:SetVertexColor(
-                math.min(1, color.r + 0.35),
-                math.min(1, color.g + 0.35),
-                math.min(1, color.b + 0.35),
-                0.38
-            )
-            btn.core:Show()
-            btn.shine:Show()
-        else
-            btn.tex:SetVertexColor(color.r, color.g, color.b, 0.35)
-            btn.glow:Hide()
-            btn.core:Hide()
-            btn.shine:Hide()
-        end
+        local alpha = (m.online and not m.isDead) and 1.0 or 0.35
+        btn.tex:SetVertexColor(color.r, color.g, color.b, alpha)
         btn:Show()
     end
 
@@ -370,7 +329,7 @@ local function InitGroupBox()
     box = CreateFrame("Frame", "PathfinderGroupBox", parent)
     box:SetFrameStrata("FULLSCREEN_DIALOG")
     box:SetFrameLevel((WorldMapButton and WorldMapButton:GetFrameLevel() or 10) + 100)
-    box:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 8, 28)
+    box:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 4, 4)
     box:EnableMouse(true)
     box:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
