@@ -800,6 +800,7 @@
 				["The Storm Peaks"]          = {77, 80},
 				["Wintergrasp"]              = {77, 80,  "430 (525)"},
 			}
+			LeaMapsLC.ZoneData = zoneData
 
 			-- WDM-style color selection based on player vs zone levels
 			local function GetLevelColor(minLvl, maxLvl)
@@ -1615,14 +1616,57 @@
 								nameText = nameText .. " " .. cs .. "(" .. dMax .. ")" .. FONT_COLOR_CODE_CLOSE
 							end
 						end
-						-- Store data on pin (name used by WorldMapPOI_OnEnter)
+						-- Store data on pin
 						pin.name = nameText
-						pin.description = nil
+						pin.description = pinInfo[5]
 						pin.zoneCrossingMapID = (pType == "Arrow") and pinInfo[13] or nil
 
-						-- Tooltip and glow handled by Blizzard's WorldMapPOI handlers
-						pin:SetScript("OnEnter", WorldMapPOI_OnEnter)
-						pin:SetScript("OnLeave", WorldMapPOI_OnLeave)
+						if pType == "Arrow" then
+							-- Show zone crossing info in a clean mouseover tooltip instead of top-of-map text
+							pin:SetScript("OnEnter", function(self)
+								local tip = GameTooltip
+								tip:SetOwner(self, "ANCHOR_RIGHT")
+								tip:ClearLines()
+								local zName = self.name or ""
+								tip:AddLine(zName, 1, 0.85, 0.2)
+								if self.description and self.description ~= "" then
+									tip:AddLine(self.description, 0.85, 0.85, 0.9)
+								end
+								local zd = LeaMapsLC.ZoneData and LeaMapsLC.ZoneData[zName]
+								if zd then
+									local minL, maxL, fish = zd[1], zd[2], zd[3]
+									if minL and minL > 0 then
+										local pLvl = UnitLevel("player") or 80
+										local c
+										if pLvl < minL then
+											c = GetQuestDifficultyColor(minL)
+										elseif pLvl > maxL then
+											c = GetQuestDifficultyColor(maxL - 2)
+										else
+											c = QuestDifficultyColors["difficult"]
+										end
+										local lvlStr = (minL ~= maxL) and (minL .. "-" .. maxL) or tostring(maxL)
+										tip:AddLine("Level " .. lvlStr, c.r, c.g, c.b)
+									end
+									if fish and fish ~= "" then
+										tip:AddLine("Fishing: " .. fish, 0.45, 0.78, 1.0)
+									end
+								end
+								if self.zoneCrossingMapID then
+									tip:AddLine("Click to view zone", 0.0, 1.0, 0.4)
+								end
+								tip:SetFrameStrata("TOOLTIP")
+								tip:SetFrameLevel(999)
+								tip:Show()
+							end)
+							pin:SetScript("OnLeave", function()
+								GameTooltip:Hide()
+							end)
+						else
+							-- Tooltip and glow handled by Blizzard's WorldMapPOI handlers
+							pin:SetScript("OnEnter", WorldMapPOI_OnEnter)
+							pin:SetScript("OnLeave", WorldMapPOI_OnLeave)
+						end
 
 						-- Zone crossing click
 						pin:SetScript("OnMouseUp", function(self, btn)
