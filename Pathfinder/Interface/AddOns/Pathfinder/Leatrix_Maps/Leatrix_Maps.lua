@@ -1454,7 +1454,7 @@
 					local n = "LeaMapsAtlasPOI" .. pinCounter
 					pin = CreateFrame("Button", n, WorldMapButton)
 					pin:SetSize(32, 32)
-					pin:RegisterForClicks("LeftButtonUp")
+					pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 					pin.tex = pin:CreateTexture(n .. "Texture", "BACKGROUND")
 					pin.tex:SetWidth(16)
 					pin.tex:SetHeight(16)
@@ -1618,8 +1618,11 @@
 						end
 						-- Store data on pin
 						pin.name = nameText
+						pin.rawName = pinInfo[4] or nameText
 						pin.description = pinInfo[5]
 						pin.pType = pType
+						pin.coordX = pinInfo[2]
+						pin.coordY = pinInfo[3]
 						pin.zoneCrossingMapID = (pType == "Arrow") and pinInfo[13] or nil
 
 						-- Show all Leatrix POI icons (arrows, dungeons, raids, boats, zeppelins, etc.) in a clean mouseover tooltip
@@ -1654,8 +1657,10 @@
 									end
 								end
 								if self.zoneCrossingMapID then
-									tip:AddLine("Click to view zone", 0.0, 1.0, 0.4)
+									tip:AddLine("Left-Click: View zone | Right-Click: Waypoint", 0.0, 1.0, 0.4)
 								end
+							elseif TomTom and TomTom.AddZWaypoint then
+								tip:AddLine("Click to set TomTom waypoint", 0.0, 1.0, 0.4)
 							end
 							tip:SetFrameStrata("TOOLTIP")
 							tip:SetFrameLevel(999)
@@ -1665,10 +1670,36 @@
 							GameTooltip:Hide()
 						end)
 
-						-- Zone crossing click
+						-- Click handler: Left-Click sets TomTom waypoint on POIs (Right-Click on zone arrows; Left-Click opens destination zone)
 						pin:SetScript("OnMouseUp", function(self, btn)
 							if btn == "LeftButton" and self.zoneCrossingMapID then
 								NavigateToMapID(self.zoneCrossingMapID)
+								return
+							end
+
+							local wantWaypoint = (btn == "LeftButton" and not self.zoneCrossingMapID) or (btn == "RightButton" and self.zoneCrossingMapID)
+							if wantWaypoint and TomTom and TomTom.AddZWaypoint and TomTom.SetCrazyArrow then
+								local c = GetCurrentMapContinent and GetCurrentMapContinent() or 0
+								local z = GetCurrentMapZone and GetCurrentMapZone() or 0
+								if c > 0 and z > 0 and self.coordX and self.coordY then
+									local title = self.rawName or self.name or "Waypoint"
+									if self.description and self.description ~= "" then
+										title = title .. " (" .. self.description .. ")"
+									end
+									if Questie and Questie.db and Questie.db.char and Questie.db.char._pathfinder_tmp_waypoint then
+										if TomTom.RemoveWaypoint then
+											TomTom:RemoveWaypoint(Questie.db.char._pathfinder_tmp_waypoint)
+										end
+										Questie.db.char._pathfinder_tmp_waypoint = nil
+									end
+									local uid = TomTom:AddZWaypoint(c, z, self.coordX, self.coordY, title, false)
+									if uid then
+										TomTom:SetCrazyArrow(uid, 0, title)
+										if Questie and Questie.db and Questie.db.char then
+											Questie.db.char._pathfinder_tmp_waypoint = uid
+										end
+									end
+								end
 							end
 						end)
 
