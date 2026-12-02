@@ -136,20 +136,23 @@ function QuestieFramePool:UpdateGlowConfig(mini, mode)
 end
 
 function QuestieFramePool:UpdateColorConfig(mini, enable)
-    if enable then
-        for _, icon in pairs(usedFrames) do
-            if (mini and icon.miniMapIcon) or (not mini and not icon.miniMapIcon) then
-                local colors = {1, 1, 1}
-                if icon.data.IconColor ~= nil then
-                    colors = icon.data.IconColor
-                end
-                icon.texture:SetVertexColor(colors[1], colors[2], colors[3], 1)
+    local alpha = mini and 1 or (Questie.db.profile.mapIconOpacity or 1)
+    local useCustom = (not mini) and Questie.db.profile.useCustomMapIconColor and Questie.db.profile.customMapIconColor
+    for _, icon in pairs(usedFrames) do
+        if (mini and icon.miniMapIcon) or (not mini and not icon.miniMapIcon) then
+            local colors = {1, 1, 1}
+            if useCustom and icon.data and icon.data.Type ~= "available" and icon.data.Type ~= "complete" then
+                colors = Questie.db.profile.customMapIconColor
+            elseif enable and icon.data and icon.data.IconColor ~= nil then
+                colors = icon.data.IconColor
             end
-        end
-    else
-        for _, icon in pairs(usedFrames) do
-            if (mini and icon.miniMapIcon) or (not mini and not icon.miniMapIcon) then
-                icon.texture:SetVertexColor(1, 1, 1, 1)
+            icon.texture:SetVertexColor(colors[1], colors[2], colors[3], alpha)
+            if icon.glowTexture and icon.glow and icon.glow:IsShown() then
+                local gr, gg, gb = icon.glowTexture.r or 1, icon.glowTexture.g or 1, icon.glowTexture.b or 1
+                if useCustom then
+                    gr, gg, gb = colors[1], colors[2], colors[3]
+                end
+                icon.glowTexture:SetVertexColor(gr, gg, gb, alpha)
             end
         end
     end

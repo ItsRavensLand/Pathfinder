@@ -419,6 +419,52 @@ function QuestieOptions.tabs.icons:Initialize()
                             QuestieFramePool:UpdateColorConfig(false, value)
                         end,
                     },
+                    mapIconOpacity = {
+                        type = "range",
+                        order = 3.32,
+                        name = "Map Icon Opacity",
+                        desc = "Adjust the opacity/softness of quest icons on the world map.",
+                        width = 1.595,
+                        min = 0.2,
+                        max = 1.0,
+                        step = 0.05,
+                        isPercent = true,
+                        disabled = function() return ((not Questie.db.profile.enabled) or (not Questie.db.profile.enableMapIcons)); end,
+                        get = function() return Questie.db.profile.mapIconOpacity or 1.0 end,
+                        set = function(_, value)
+                            Questie.db.profile.mapIconOpacity = value
+                            QuestieFramePool:UpdateColorConfig(false, Questie.db.profile.questObjectiveColors)
+                        end,
+                    },
+                    useCustomMapIconColor = {
+                        type = "toggle",
+                        order = 3.34,
+                        name = "Custom Map Icon Color",
+                        desc = "Tint world map quest objective icons with your chosen color instead of neon quest colors.",
+                        width = 1.1,
+                        disabled = function() return ((not Questie.db.profile.enabled) or (not Questie.db.profile.enableMapIcons)); end,
+                        get = function() return Questie.db.profile.useCustomMapIconColor == true end,
+                        set = function(_, value)
+                            Questie.db.profile.useCustomMapIconColor = value
+                            QuestieFramePool:UpdateColorConfig(false, Questie.db.profile.questObjectiveColors)
+                        end,
+                    },
+                    customMapIconColor = {
+                        type = "color",
+                        order = 3.35,
+                        name = "Icon Color",
+                        desc = "Pick the tint color for world map quest objective icons.",
+                        width = 0.5,
+                        disabled = function() return ((not Questie.db.profile.enabled) or (not Questie.db.profile.enableMapIcons) or (not Questie.db.profile.useCustomMapIconColor)); end,
+                        get = function()
+                            local c = Questie.db.profile.customMapIconColor or { 1, 0.88, 0.45 }
+                            return c[1], c[2], c[3]
+                        end,
+                        set = function(_, r, g, b)
+                            Questie.db.profile.customMapIconColor = { r, g, b }
+                            QuestieFramePool:UpdateColorConfig(false, Questie.db.profile.questObjectiveColors)
+                        end,
+                    },
                     hideUnexploredMapIconsToggle = {
                         type = "toggle",
                         order = 3.4,

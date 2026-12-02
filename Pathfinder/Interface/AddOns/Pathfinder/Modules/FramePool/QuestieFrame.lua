@@ -302,14 +302,16 @@ function _Qframe:UpdateTexture(texture)
     else
         globalScale = Questie.db.profile.globalScale;
         objectiveColor = Questie.db.profile.questObjectiveColors;
-        alpha = 1;
+        alpha = Questie.db.profile.mapIconOpacity or 1;
     end
 
     self.texture:SetTexture(texture)
     --self.data.Icon = texture;
     local colors = { 1, 1, 1 }
 
-    if self.data.IconColor ~= nil and objectiveColor then
+    if (not self.miniMapIcon) and Questie.db.profile.useCustomMapIconColor and Questie.db.profile.customMapIconColor and self.data and self.data.Type ~= "available" and self.data.Type ~= "complete" then
+        colors = Questie.db.profile.customMapIconColor
+    elseif self.data.IconColor ~= nil and objectiveColor then
         colors = self.data.IconColor
     end
     self.texture:SetVertexColor(colors[1], colors[2], colors[3], alpha);
