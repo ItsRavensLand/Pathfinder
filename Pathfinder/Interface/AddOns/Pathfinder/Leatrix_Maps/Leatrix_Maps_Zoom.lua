@@ -575,6 +575,9 @@
 		if QuestieCompat and QuestieCompat.HBDPins and QuestieCompat.HBDPins.RescaleWorldMapPins then
 			QuestieCompat.HBDPins.RescaleWorldMapPins()
 		end
+		if LeaMapsZoom.RescaleLeaPins then
+			LeaMapsZoom.RescaleLeaPins()
+		end
 	end
 
 	local function ApplyScrollForScale(scrollFrame, scale, frameX, frameY, centerX, centerY)

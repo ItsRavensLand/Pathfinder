@@ -1619,19 +1619,20 @@
 						-- Store data on pin
 						pin.name = nameText
 						pin.description = pinInfo[5]
+						pin.pType = pType
 						pin.zoneCrossingMapID = (pType == "Arrow") and pinInfo[13] or nil
 
-						if pType == "Arrow" then
-							-- Show zone crossing info in a clean mouseover tooltip instead of top-of-map text
-							pin:SetScript("OnEnter", function(self)
-								local tip = GameTooltip
-								tip:SetOwner(self, "ANCHOR_RIGHT")
-								tip:ClearLines()
-								local zName = self.name or ""
-								tip:AddLine(zName, 1, 0.85, 0.2)
-								if self.description and self.description ~= "" then
-									tip:AddLine(self.description, 0.85, 0.85, 0.9)
-								end
+						-- Show all Leatrix POI icons (arrows, dungeons, raids, boats, zeppelins, etc.) in a clean mouseover tooltip
+						pin:SetScript("OnEnter", function(self)
+							local tip = GameTooltip
+							tip:SetOwner(self, "ANCHOR_RIGHT")
+							tip:ClearLines()
+							local zName = self.name or ""
+							tip:AddLine(zName, 1, 0.85, 0.2)
+							if self.description and self.description ~= "" then
+								tip:AddLine(self.description, 0.85, 0.85, 0.9)
+							end
+							if self.pType == "Arrow" then
 								local zd = LeaMapsLC.ZoneData and LeaMapsLC.ZoneData[zName]
 								if zd then
 									local minL, maxL, fish = zd[1], zd[2], zd[3]
@@ -1655,18 +1656,14 @@
 								if self.zoneCrossingMapID then
 									tip:AddLine("Click to view zone", 0.0, 1.0, 0.4)
 								end
-								tip:SetFrameStrata("TOOLTIP")
-								tip:SetFrameLevel(999)
-								tip:Show()
-							end)
-							pin:SetScript("OnLeave", function()
-								GameTooltip:Hide()
-							end)
-						else
-							-- Tooltip and glow handled by Blizzard's WorldMapPOI handlers
-							pin:SetScript("OnEnter", WorldMapPOI_OnEnter)
-							pin:SetScript("OnLeave", WorldMapPOI_OnLeave)
-						end
+							end
+							tip:SetFrameStrata("TOOLTIP")
+							tip:SetFrameLevel(999)
+							tip:Show()
+						end)
+						pin:SetScript("OnLeave", function()
+							GameTooltip:Hide()
+						end)
 
 						-- Zone crossing click
 						pin:SetScript("OnMouseUp", function(self, btn)
@@ -1687,7 +1684,8 @@
 			WorldMapFrame:HookScript("OnShow", RefreshPOI)
 			WorldMapFrame:HookScript("OnHide", ReleaseAllPins)
 
-			-- Re-apply the counter-scale on every zoom change
+			-- Re-apply the counter-scale on every zoom change (including every smooth-zoom frame)
+			LeaMapsZoom.RescaleLeaPins = RescaleAllPins
 			local ZoomSetDetailFrameScale = LeaMapsZoom.SetDetailFrameScale
 			LeaMapsZoom.SetDetailFrameScale = function(num)
 				ZoomSetDetailFrameScale(num)
