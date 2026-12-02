@@ -502,6 +502,96 @@
 		end
 	end
 
+	----------------------------------------------------------------------
+	-- Smooth zoom state & fast frame-scale helper
+	----------------------------------------------------------------------
+
+	local smoothZoom = {
+		active = false,
+		targetScale = nil,
+		frameX = 0,
+		frameY = 0,
+		centerX = 0,
+		centerY = 0,
+	}
+
+	local function CancelSmoothZoom()
+		smoothZoom.active = false
+		smoothZoom.targetScale = nil
+	end
+
+	local function ApplyZoomScaleFast(num)
+		WorldMapDetailFrame:SetScale(num)
+		WorldMapBlobFrame:SetScale(num)
+
+		local inv = 1 / num
+		WorldMapPlayer:SetScale(inv)
+		WorldMapDeathRelease:SetScale(inv)
+		WorldMapCorpse:SetScale(inv)
+
+		local numFlags = GetNumBattlefieldFlagPositions()
+		for i = 1, numFlags do
+			local f = _G["WorldMapFlag" .. i]
+			if f then f:SetScale(inv) end
+		end
+		for i = 1, MAX_PARTY_MEMBERS do
+			local f = _G["WorldMapParty" .. i]
+			if f then f:SetScale(inv) end
+		end
+		for i = 1, MAX_RAID_MEMBERS do
+			local f = _G["WorldMapRaid" .. i]
+			if f then f:SetScale(inv) end
+		end
+		for i = 1, #MAP_VEHICLES do
+			if MAP_VEHICLES[i] then
+				MAP_VEHICLES[i]:SetScale(inv)
+			end
+		end
+
+		if QuestieCompat and QuestieCompat.HBDPins and QuestieCompat.HBDPins.RescaleWorldMapPins then
+			QuestieCompat.HBDPins.RescaleWorldMapPins()
+		end
+	end
+
+	local function ApplyScrollForScale(scrollFrame, scale, frameX, frameY, centerX, centerY)
+		scrollFrame.maxX = max(0, ((WorldMapDetailFrame:GetWidth()  * scale) - scrollFrame:GetWidth())  / scale)
+		scrollFrame.maxY = max(0, ((WorldMapDetailFrame:GetHeight() * scale) - scrollFrame:GetHeight()) / scale)
+		scrollFrame.zoomedIn = scale > LeaMapsZoom.MIN_ZOOM
+
+		local newScrollH = min(max(0, centerX - frameX / scale), scrollFrame.maxX)
+		local newScrollV = min(max(0, centerY - frameY / scale), scrollFrame.maxY)
+
+		scrollFrame:SetHorizontalScroll(newScrollH)
+		scrollFrame:SetVerticalScroll(newScrollV)
+	end
+
+	local smoothZoomDriver = CreateFrame("Frame")
+	smoothZoomDriver:SetScript("OnUpdate", function(_, elapsed)
+		if not smoothZoom.active or not smoothZoom.targetScale then return end
+		if not WorldMapFrame or not WorldMapFrame:IsShown() then
+			CancelSmoothZoom()
+			return
+		end
+
+		local curScale = WorldMapDetailFrame:GetScale()
+		local target = smoothZoom.targetScale
+		local diff = target - curScale
+
+		if abs(diff) < 0.002 then
+			CancelSmoothZoom()
+			LeaMapsZoom.SetDetailFrameScale(target)
+			ApplyScrollForScale(WorldMapScrollFrame, target, smoothZoom.frameX, smoothZoom.frameY, smoothZoom.centerX, smoothZoom.centerY)
+			LeaMapsZoom.AfterScrollOrPan()
+			return
+		end
+
+		-- Exponential ease-out (frame-rate independent)
+		local t = 1 - math.exp(-18 * min(elapsed, 0.05))
+		local nextScale = curScale + diff * t
+		ApplyZoomScaleFast(nextScale)
+		ApplyScrollForScale(WorldMapScrollFrame, nextScale, smoothZoom.frameX, smoothZoom.frameY, smoothZoom.centerX, smoothZoom.centerY)
+	end)
+
 	function LeaMapsZoom.WorldMapScrollFrame_OnMouseWheel()
 		-- Ctrl+scroll in mini mode: zoom the whole frame
 		if IsControlKeyDown() and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE then
@@ -524,31 +614,24 @@
 		local frameX = cursorX - this:GetLeft()
 		local frameY = this:GetTop() - cursorY
 
-		local oldScale = WorldMapDetailFrame:GetScale()
-		local newScale = oldScale * (1.0 + arg1 * MagnifyOptions.zoomStep)
-		newScale = max(LeaMapsZoom.MIN_ZOOM, newScale)
-		newScale = min(MagnifyOptions.maxZoom, newScale)
+		local curScale = WorldMapDetailFrame:GetScale()
+		local baseScale = (smoothZoom.active and smoothZoom.targetScale) or curScale
+		local step = MagnifyOptions.zoomStep or LeaMapsZoom.ZOOMSTEP_DEFAULT
+		local newTarget = baseScale * (1.0 + arg1 * step)
+		newTarget = max(LeaMapsZoom.MIN_ZOOM, newTarget)
+		newTarget = min(MagnifyOptions.maxZoom, newTarget)
 
-		LeaMapsZoom.SetDetailFrameScale(newScale)
-
-		this.maxX = ((WorldMapDetailFrame:GetWidth()  * newScale) - this:GetWidth())  / newScale
-		this.maxY = ((WorldMapDetailFrame:GetHeight() * newScale) - this:GetHeight()) / newScale
-		this.zoomedIn = WorldMapDetailFrame:GetScale() > LeaMapsZoom.MIN_ZOOM
-
-		local centerX    = oldScrollH + frameX / oldScale
-		local centerY    = oldScrollV + frameY / oldScale
-		local newScrollH = centerX - frameX / newScale
-		local newScrollV = centerY - frameY / newScale
-
-		newScrollH = min(max(0, newScrollH), this.maxX)
-		newScrollV = min(max(0, newScrollV), this.maxY)
-
-		this:SetHorizontalScroll(newScrollH)
-		this:SetVerticalScroll(newScrollV)
-		LeaMapsZoom.AfterScrollOrPan()
+		-- Anchor the exact map coordinate currently under the cursor
+		smoothZoom.frameX = frameX
+		smoothZoom.frameY = frameY
+		smoothZoom.centerX = oldScrollH + frameX / curScale
+		smoothZoom.centerY = oldScrollV + frameY / curScale
+		smoothZoom.targetScale = newTarget
+		smoothZoom.active = true
 	end
 
 	function LeaMapsZoom.WorldMapButton_OnMouseDown()
+		CancelSmoothZoom()
 		if arg1 == "LeftButton" and WorldMapScrollFrame.zoomedIn then
 			WorldMapScrollFrame.panning  = true
 			local x, y = GetCursorPosition()
@@ -563,6 +646,7 @@
 	function LeaMapsZoom.WorldMapButton_OnMouseUp()
 		WorldMapScrollFrame.panning = false
 		if not WorldMapScrollFrame.moved then
+			CancelSmoothZoom()
 			WorldMapButton_OnClick(WorldMapButton, arg1)
 			LeaMapsZoom.SetDetailFrameScale(LeaMapsZoom.MIN_ZOOM)
 			WorldMapScrollFrame:SetHorizontalScroll(0)
