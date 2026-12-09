@@ -1,5 +1,9 @@
 # Pathfinder
 
+<p align="center">
+  <img src="assets/icon-small.png" alt="Pathfinder Icon" />
+</p>
+
 > **All-in-One World Map, Quest Intelligence & Tactical Navigation Suite for World of Warcraft: Wrath of the Lich King (3.3.5a / 12340)**
 
 [![WoW Version](https://img.shields.io/badge/WoW-3.3.5a%20(12340)-blue.svg?style=flat-square&logo=worldofwarcraft)](https://github.com/ItsRavensLand/Pathfinder)
