@@ -674,6 +674,11 @@
 			local zoneEvent = CreateFrame("FRAME")
 			zoneEvent:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 			zoneEvent:SetScript("OnEvent", function()
+				if IsInInstance() then
+					SetMapToCurrentZone()
+					prevZoneText = GetRealZoneText()
+					return
+				end
 				local cont, zone = GetCurrentMapContinent(), GetCurrentMapZone()
 				if zone > 0 and select(zone, GetMapZones(cont)) == prevZoneText then
 					SetMapToCurrentZone()
@@ -682,6 +687,13 @@
 			end)
 
 		end
+
+		-- Keep the World Map locked onto the active dungeon/instance map when opened inside an instance
+		WorldMapFrame:HookScript("OnShow", function()
+			if IsInInstance() then
+				SetMapToCurrentZone()
+			end
+		end)
 
 		----------------------------------------------------------------------
 		-- Unlock map frame

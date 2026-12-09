@@ -246,9 +246,8 @@ end
 function QuestieCompat.GetCurrentPlayerPosition()
 	local x, y = GetPlayerMapPosition("player");
 	if ( x <= 0 and y <= 0 ) then
-		if ( WorldMapFrame:IsVisible() ) then
-			-- we know there is a visible world map, so don't cause
-			-- WORLD_MAP_UPDATE events by changing map zoom
+		if ( WorldMapFrame:IsVisible() or IsInInstance() ) then
+			-- Never alter map zoom while the world map is open or inside a dungeon/instance
 			return QuestieCompat.GetCurrentUiMapID(), x, y;
 		end
 		SetMapToCurrentZone();

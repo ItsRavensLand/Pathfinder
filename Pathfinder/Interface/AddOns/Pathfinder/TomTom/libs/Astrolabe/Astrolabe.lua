@@ -282,9 +282,8 @@ end
 function Astrolabe:GetUnitPosition( unit, noMapChange )
 	local x, y = GetPlayerMapPosition(unit);
 	if ( x <= 0 and y <= 0 ) then
-		if ( noMapChange ) then
-			-- no valid position on the current map, and we aren't allowed
-			-- to change map zoom, so return
+		if ( noMapChange or IsInInstance() ) then
+			-- no valid position on the current map, or inside an instance
 			return;
 		end
 		local lastCont, lastZone = GetCurrentMapContinent(), GetCurrentMapZone();
@@ -318,9 +317,8 @@ end
 function Astrolabe:GetCurrentPlayerPosition()
 	local x, y = GetPlayerMapPosition("player");
 	if ( x <= 0 and y <= 0 ) then
-		if ( self.WorldMapVisible ) then
-			-- we know there is a visible world map, so don't cause
-			-- WORLD_MAP_UPDATE events by changing map zoom
+		if ( self.WorldMapVisible or IsInInstance() ) then
+			-- Do not alter map zoom while the world map is visible or inside an instance
 			return;
 		end
 		local lastCont, lastZone = GetCurrentMapContinent(), GetCurrentMapZone();
