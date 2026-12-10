@@ -18,7 +18,7 @@ local GetQuestLogIndexByID = QuestieCompat.GetQuestLogIndexByID
 
 local LSM30 = LibStub("LibSharedMedia-3.0")
 
-local WatchFrame = QuestTimerFrame or WatchFrame
+local WatchFrame = WatchFrame or QuestTimerFrame
 local blizzardTimerLocation = {}
 local timer
 

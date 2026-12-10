@@ -396,20 +396,24 @@ function QuestieInit:Init()
 
     ThreadLib.ThreadError(_QuestieInit.StartStageCoroutine, Questie.db.profile.initDelay or 0, l10n("Error during initialization!"))
 
-    if Questie.db.profile.trackerEnabled then
-        -- This needs to be called ASAP otherwise tracked Achievements in the Blizzard WatchFrame shows upon login
-        local WatchFrame = QuestTimerFrame or WatchFrame
+    if Questie.db.profile.trackerEnabled or Questie.db.profile.hideBlizzardTracker then
+        -- This needs to be called ASAP otherwise tracked Achievements/Quests in the Blizzard WatchFrame show upon login
+        local blizzWatchFrame = WatchFrame or QuestTimerFrame
 
         if Questie.IsWotlk or QuestieCompat.Is335 then
-            -- Classic WotLK
-            WatchFrame:Hide()
+            -- Classic WotLK / 3.3.5a
+            if blizzWatchFrame then
+                blizzWatchFrame:Hide()
+            end
         else
             -- Classic WoW: This moves the QuestTimerFrame off screen. A faux Hide().
             -- Otherwise, if the frame is hidden then the OnUpdate doesn't work.
-            WatchFrame:ClearAllPoints()
-            WatchFrame:SetPoint("TOP", "UIParent", -10000, -10000)
+            if blizzWatchFrame then
+                blizzWatchFrame:ClearAllPoints()
+                blizzWatchFrame:SetPoint("TOP", "UIParent", -10000, -10000)
+            end
         end
-        if not (Questie.IsWotlk or QuestieCompat.Is335) then
+        if Questie.db.profile.trackerEnabled and not (Questie.IsWotlk or QuestieCompat.Is335) then
             -- Need to hook this ASAP otherwise the scroll bars show up
             hooksecurefunc("ScrollFrame_OnScrollRangeChanged", function()
                 if TrackedQuestsScrollFrame then

@@ -144,6 +144,7 @@ function QuestieOptionsDefaults:Load()
             },
             showQuestsInNpcTooltip = true,
             trackerEnabled = true,
+            hideBlizzardTracker = false,
             ldbDisplayText = "Questie",
             enableQuestFrameIcons = true,
             soundOnQuestComplete = false,

@@ -76,10 +76,29 @@ function Questie:OnInitialize()
     end
 end
 
+local pfWatchFrameHooked = false
+
+local function Pathfinder_ShouldHideWatchFrame()
+    if not (Questie and Questie.db and Questie.db.profile) then
+        return false
+    end
+    if Questie.db.profile.trackerEnabled then
+        return not Questie.db.profile.showBlizzardQuestTimer
+    end
+    return Questie.db.profile.hideBlizzardTracker == true
+end
+
 function Questie:OnEnable()
-    if Questie.IsWotlk or QuestieCompat.Is335 then
-        -- Called when the addon is enabled
-        if (Questie.db.profile.trackerEnabled and not Questie.db.profile.showBlizzardQuestTimer) then
+    if (Questie.IsWotlk or QuestieCompat.Is335) and WatchFrame then
+        if not pfWatchFrameHooked then
+            pfWatchFrameHooked = true
+            WatchFrame:HookScript("OnShow", function(self)
+                if Pathfinder_ShouldHideWatchFrame() then
+                    self:Hide()
+                end
+            end)
+        end
+        if Pathfinder_ShouldHideWatchFrame() then
             WatchFrame:Hide()
         end
     end

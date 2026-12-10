@@ -67,6 +67,25 @@ function QuestieOptions.tabs.tracker:Initialize()
                     QuestieTracker:Update()
                 end
             },
+            hideBlizzardTracker = {
+                type = "toggle",
+                order = 4.5,
+                width = 1.5,
+                name = "Hide Blizzard Tracker",
+                desc = "Also hide the default Blizzard Quest Tracker when the Questie Tracker is disabled.",
+                disabled = function() return Questie.db.profile.trackerEnabled or InCombatLockdown() end,
+                get = function() return Questie.db.profile.hideBlizzardTracker end,
+                set = function(_, value)
+                    Questie.db.profile.hideBlizzardTracker = value
+                    if WatchFrame then
+                        if value then
+                            WatchFrame:Hide()
+                        else
+                            WatchFrame:Show()
+                        end
+                    end
+                end
+            },
             Spacer_S = QuestieOptionsUtils:Spacer(5),
             group_quests = {
                 type = "group",
