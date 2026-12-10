@@ -115,13 +115,20 @@ Running these as detached entities introduces severe architectural friction:
 
 ## ■ Installation
 
-1. Download the latest release from the [Releases](https://github.com/ItsRavensLand/Pathfinder/releases) page.
-2. Extract the archive into your World of Warcraft directory:
+Choose one of the two packages on the [Releases](https://github.com/ItsRavensLand/Pathfinder/releases/latest) page:
+
+### Option 1 — All-in-One Bundle with Classic & TBC Dungeon Maps (Recommended)
+1. Download [`Pathfinder-v1.2.0-With-DungeonMaps.zip`](https://github.com/ItsRavensLand/Pathfinder/releases/download/v1.2.0/Pathfinder-v1.2.0-With-DungeonMaps.zip) (includes Pathfinder + 56 Classic/TBC dungeon maps from [Trimitor/WDM-patch](https://github.com/Trimitor/WDM-patch)).
+2. Extract it **directly into your main `World of Warcraft 3.3.5a/` folder** (the folder containing `Wow.exe`) and merge/overwrite `Interface/` and `Data/` when asked.
+3. Launch WoW and make sure `Pathfinder` is enabled in the **AddOns** menu.
+
+### Option 2 — Addon Only (No MPQ Patch)
+1. Download [`Pathfinder-v1.2.0.zip`](https://github.com/ItsRavensLand/Pathfinder/releases/download/v1.2.0/Pathfinder-v1.2.0.zip).
+2. Extract the `Pathfinder` folder into:
    ```text
    World of Warcraft/Interface/AddOns/Pathfinder/
    ```
-3. Ensure the folder is named strictly `Pathfinder`.
-4. Launch **World of Warcraft (3.3.5a)**, open the **AddOns** menu at the character select screen, and verify that `Pathfinder` is enabled with `Load out of date AddOns` checked.
+3. Ensure the folder is named strictly `Pathfinder`, then launch WoW and enable it in **AddOns**.
 
 ---
 
