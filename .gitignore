@@ -19,3 +19,4 @@ wow/
 *.bak
 *__pycache__/
 releases/
+.freebuff/

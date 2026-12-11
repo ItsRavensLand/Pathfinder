@@ -118,32 +118,38 @@ function l10n:PostBoot()
     end
 end
 
-local format, unpack, tostring = string.format, unpack, tostring
+local format, unpack, tostring, select = string.format, unpack, tostring, select
 function _l10n:translate(key, ...)
-    local args = {...}
-
-    for i, v in ipairs(args) do
-        args[i] = tostring(v);
-    end
-
+    local argc = select("#", ...)
     local translationEntry = l10n.translations[key]
     if not translationEntry then
         if (Questie.db.profile.debugEnabled) then Questie:Debug(Questie.DEBUG_ELEVATED, "ERROR: Translations for '" .. tostring(key) .. "' are missing completely!") end
-        return format(key, unpack(args))
+        if argc == 0 then return key end
+        local args = {...}
+        for i = 1, argc do args[i] = tostring(args[i]) end
+        return format(key, unpack(args, 1, argc))
     end
 
     local translationValue = translationEntry[locale]
     if (not translationValue) then
         if (Questie.db.profile.debugEnabled) then Questie:Debug(Questie.DEBUG_ELEVATED, "ERROR: Translations for '" .. tostring(key) .. "' are missing the entry for language" , locale, "!") end
-        return format(key, unpack(args))
+        if argc == 0 then return key end
+        local args = {...}
+        for i = 1, argc do args[i] = tostring(args[i]) end
+        return format(key, unpack(args, 1, argc))
     end
 
     if translationValue == true then
-        -- Fallback to enUS which is the key
-        return format(key, unpack(args))
+        if argc == 0 then return key end
+        local args = {...}
+        for i = 1, argc do args[i] = tostring(args[i]) end
+        return format(key, unpack(args, 1, argc))
     end
 
-    return format(translationValue, unpack(args))
+    if argc == 0 then return translationValue end
+    local args = {...}
+    for i = 1, argc do args[i] = tostring(args[i]) end
+    return format(translationValue, unpack(args, 1, argc))
 end
 
 setmetatable(l10n, { __call = function(_, ...) return _l10n:translate(...) end})

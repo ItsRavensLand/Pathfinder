@@ -67,7 +67,9 @@ function QuestieEventHandler:RegisterLateEvents()
     Questie:RegisterEvent("PLAYER_REGEN_ENABLED", _EventHandler.PlayerRegenEnabled)
 
     -- Miscellaneous Events
-    Questie:RegisterEvent("MAP_EXPLORATION_UPDATED", _EventHandler.MapExplorationUpdated)
+    if not QuestieCompat.Is335 then
+        Questie:RegisterEvent("MAP_EXPLORATION_UPDATED", _EventHandler.MapExplorationUpdated)
+    end
     Questie:RegisterEvent("MODIFIER_STATE_CHANGED", function(...)
         _EventHandler.ModifierStateChanged(...)
     end)
@@ -82,10 +84,12 @@ function QuestieEventHandler:RegisterLateEvents()
     Questie:RegisterEvent("CHAT_MSG_SYSTEM", _EventHandler.ChatMsgSystem)
 
     -- Spell objectives
-    Questie:RegisterEvent("NEW_RECIPE_LEARNED", function() -- Needed for some spells that don't necessarily appear in the spellbook, but are definitely spells
-        Questie:Debug(Questie.DEBUG_DEVELOP, "[EVENT] NEW_RECIPE_LEARNED")
-        AvailableQuests.CalculateAndDrawAll()
-    end)
+    if not QuestieCompat.Is335 then
+        Questie:RegisterEvent("NEW_RECIPE_LEARNED", function() -- Needed for some spells that don't necessarily appear in the spellbook, but are definitely spells
+            Questie:Debug(Questie.DEBUG_DEVELOP, "[EVENT] NEW_RECIPE_LEARNED")
+            AvailableQuests.CalculateAndDrawAll()
+        end)
+    end
 
     -- UI Quest Events
     Questie:RegisterEvent("UI_INFO_MESSAGE", _EventHandler.UiInfoMessage)
@@ -130,11 +134,13 @@ function QuestieEventHandler:RegisterLateEvents()
             end)
         end)
 
-        -- Track/Untrack Achievement updates
-        Questie:RegisterEvent("TRACKED_ACHIEVEMENT_LIST_CHANGED", function(index, achieveId, added)
-            Questie:Debug(Questie.DEBUG_DEVELOP, "[EVENT] TRACKED_ACHIEVEMENT_LIST_CHANGED")
-            QuestieTracker:UpdateAchieveTrackerCache(achieveId)
-        end)
+        -- Track/Untrack Achievement updates (3.3.5a uses AddTrackedAchievement/RemoveTrackedAchievement hooks instead)
+        if not QuestieCompat.Is335 then
+            Questie:RegisterEvent("TRACKED_ACHIEVEMENT_LIST_CHANGED", function(index, achieveId, added)
+                Questie:Debug(Questie.DEBUG_DEVELOP, "[EVENT] TRACKED_ACHIEVEMENT_LIST_CHANGED")
+                QuestieTracker:UpdateAchieveTrackerCache(achieveId)
+            end)
+        end
 
         -- Timed based Achievement updates
         -- TODO: Fired when a timed event for an achievement begins or ends. The achievement does not have to be actively tracked for this to trigger.
@@ -189,13 +195,15 @@ function QuestieEventHandler:RegisterLateEvents()
     -- Questie Comms Events
 
     -- Party join event for QuestieComms, Use bucket to hinder this from spamming (Ex someone using a raid invite addon etc)
-    Questie:RegisterBucketEvent("GROUP_ROSTER_UPDATE", 1, _EventHandler.GroupRosterUpdate)
-    Questie:RegisterEvent("GROUP_JOINED", _EventHandler.GroupJoined)
-    Questie:RegisterEvent("GROUP_LEFT", _EventHandler.GroupLeft)
+    if not QuestieCompat.Is335 then
+        Questie:RegisterBucketEvent("GROUP_ROSTER_UPDATE", 1, _EventHandler.GroupRosterUpdate)
+        Questie:RegisterEvent("GROUP_JOINED", _EventHandler.GroupJoined)
+        Questie:RegisterEvent("GROUP_LEFT", _EventHandler.GroupLeft)
 
-    -- Nameplate / Target Frame Objective Events
-    Questie:RegisterEvent("NAME_PLATE_UNIT_ADDED", QuestieNameplate.NameplateCreated)
-    Questie:RegisterEvent("NAME_PLATE_UNIT_REMOVED", QuestieNameplate.NameplateDestroyed)
+        -- Nameplate / Target Frame Objective Events
+        Questie:RegisterEvent("NAME_PLATE_UNIT_ADDED", QuestieNameplate.NameplateCreated)
+        Questie:RegisterEvent("NAME_PLATE_UNIT_REMOVED", QuestieNameplate.NameplateDestroyed)
+    end
     Questie:RegisterEvent("PLAYER_TARGET_CHANGED", function(...)
         QuestieNameplate.DrawTargetFrame()
         --if Questie.IsSoD then QuestieDebugOffer.NPCTarget() end;

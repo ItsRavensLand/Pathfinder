@@ -77,7 +77,9 @@ function QuestieOptions.tabs.tracker:Initialize()
                 get = function() return Questie.db.profile.hideBlizzardTracker end,
                 set = function(_, value)
                     Questie.db.profile.hideBlizzardTracker = value
-                    if WatchFrame then
+                    if Questie.SetWatchFrameShown then
+                        Questie.SetWatchFrameShown(not value)
+                    elseif WatchFrame and not InCombatLockdown() then
                         if value then
                             WatchFrame:Hide()
                         else
@@ -567,7 +569,7 @@ function QuestieOptions.tabs.tracker:Initialize()
                             end
                         end,
                         disabled = function() return not Questie.db.profile.trackerEnabled end,
-                        hidden = function() return not IsAddOnLoaded("TomTom") end,
+                        hidden = function() return not (TomTom ~= nil or IsAddOnLoaded("TomTom")) end,
                         get = function() return Questie.db.profile.trackerbindSetTomTom end,
                         set = function(_, key)
                             Questie.db.profile.trackerbindSetTomTom = key

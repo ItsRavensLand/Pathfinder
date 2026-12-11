@@ -1,9 +1,3 @@
--- Pathfinder: Lua 5.1 GC tuning
-if collectgarbage then
-    collectgarbage("setpause", 140)
-    collectgarbage("setstepmul", 250)
-end
-
 local band = bit.band
 
 -------------------------
@@ -39,7 +33,9 @@ local function PathfinderOnSlash(input)
         end
         return
     elseif cmd == "arrow" then
-        if SlashCmdList and SlashCmdList["TOMTOM"] then
+        if TomTom and TomTom.OpenConfig then
+            TomTom:OpenConfig()
+        elseif SlashCmdList and SlashCmdList["TOMTOM"] then
             SlashCmdList["TOMTOM"]("")
         else
             print("|cff00ff00[Pathfinder]|r Waypoint arrow settings are not ready yet.")
@@ -77,6 +73,8 @@ function Questie:OnInitialize()
 end
 
 local pfWatchFrameHooked = false
+local pfPendingWatchState = nil
+local pfWatchRegenFrame = nil
 
 local function Pathfinder_ShouldHideWatchFrame()
     if not (Questie and Questie.db and Questie.db.profile) then
@@ -88,18 +86,49 @@ local function Pathfinder_ShouldHideWatchFrame()
     return Questie.db.profile.hideBlizzardTracker == true
 end
 
+local function Pathfinder_SetWatchFrameShown(shouldShow)
+    if not WatchFrame then return end
+    if InCombatLockdown() then
+        pfPendingWatchState = shouldShow
+        if not pfWatchRegenFrame then
+            pfWatchRegenFrame = CreateFrame("Frame")
+            pfWatchRegenFrame:SetScript("OnEvent", function(self)
+                self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                if pfPendingWatchState ~= nil and WatchFrame and not InCombatLockdown() then
+                    local state = pfPendingWatchState
+                    pfPendingWatchState = nil
+                    if state then
+                        WatchFrame:Show()
+                    else
+                        WatchFrame:Hide()
+                    end
+                end
+            end)
+        end
+        pfWatchRegenFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    pfPendingWatchState = nil
+    if shouldShow then
+        WatchFrame:Show()
+    else
+        WatchFrame:Hide()
+    end
+end
+Questie.SetWatchFrameShown = Pathfinder_SetWatchFrameShown
+
 function Questie:OnEnable()
     if (Questie.IsWotlk or QuestieCompat.Is335) and WatchFrame then
         if not pfWatchFrameHooked then
             pfWatchFrameHooked = true
-            WatchFrame:HookScript("OnShow", function(self)
+            WatchFrame:HookScript("OnShow", function()
                 if Pathfinder_ShouldHideWatchFrame() then
-                    self:Hide()
+                    Pathfinder_SetWatchFrameShown(false)
                 end
             end)
         end
         if Pathfinder_ShouldHideWatchFrame() then
-            WatchFrame:Hide()
+            Pathfinder_SetWatchFrameShown(false)
         end
     end
 end
@@ -107,7 +136,7 @@ end
 function Questie:OnDisable()
     if Questie.IsWotlk or QuestieCompat.Is335 then
         -- Called when the addon is disabled
-        WatchFrame:Show()
+        Pathfinder_SetWatchFrameShown(true)
     end
 end
 

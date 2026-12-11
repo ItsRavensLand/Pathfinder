@@ -55,10 +55,12 @@ local function FocusMemberOnMap(member)
         end
     end
 
-    -- 2. Check if already visible on the currently viewed zone map
+    -- 2. Check if already visible on the currently viewed map (including dungeon floors where curZone == 0)
     local curCont = GetCurrentMapContinent()
     local curZone = GetCurrentMapZone()
-    if curZone and curZone > 0 then
+    local prevMapID = GetCurrentMapAreaID()
+    local prevLevel = GetCurrentMapDungeonLevel()
+    if (curZone and curZone > 0) or (prevMapID and prevMapID > 0) then
         local cx, cy = GetPlayerMapPosition(member.unit)
         if cx and cy and (cx > 0 or cy > 0) then
             return
@@ -76,8 +78,13 @@ local function FocusMemberOnMap(member)
         end
     end
 
-    -- 4. Not on any outdoor continent map (e.g. inside an instance)
-    if curCont and curCont >= 0 then
+    -- 4. Not on any outdoor continent map (e.g. inside an instance) — restore exact previous map & floor
+    if prevMapID and prevMapID > 0 and (not curZone or curZone == 0) then
+        SetMapByID(prevMapID)
+        if prevLevel and prevLevel > 0 then
+            SetDungeonMapLevel(prevLevel)
+        end
+    elseif curCont and curCont >= 0 then
         if curZone and curZone > 0 then
             SetMapZoom(curCont, curZone)
         else
@@ -338,6 +345,27 @@ local function InitGroupBox()
 
     box:Hide()
 
+    -- WotLK 3.3.5a lacks UNIT_CONNECTION; poll 5-man party connection changes every 2s only while box is visible
+    local connPollElapsed = 0
+    local lastPartyConnMask = -1
+    box:SetScript("OnUpdate", function(_, elapsed)
+        connPollElapsed = connPollElapsed + elapsed
+        if connPollElapsed < 2.0 then return end
+        connPollElapsed = 0
+        if GetNumRaidMembers() == 0 and GetNumPartyMembers() > 0 then
+            local mask = 0
+            for i = 1, GetNumPartyMembers() do
+                if UnitIsConnected("party" .. i) then
+                    mask = mask + (2 ^ i)
+                end
+            end
+            if mask ~= lastPartyConnMask then
+                lastPartyConnMask = mask
+                UpdateGroupBox()
+            end
+        end
+    end)
+
     if WorldMapFrame then
         WorldMapFrame:HookScript("OnShow", UpdateGroupBox)
         WorldMapFrame:HookScript("OnHide", function()
@@ -351,11 +379,14 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PARTY_MEMBERS_CHANGED")
 eventFrame:RegisterEvent("RAID_ROSTER_UPDATE")
-eventFrame:RegisterEvent("UNIT_CONNECTION")
 eventFrame:RegisterEvent("UNIT_FLAGS")
-eventFrame:SetScript("OnEvent", function(self, event)
+eventFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "PLAYER_ENTERING_WORLD" then
         InitGroupBox()
+    elseif event == "UNIT_FLAGS" then
+        if not arg1 or (arg1 ~= "player" and not arg1:find("^party%d") and not arg1:find("^raid%d")) then
+            return
+        end
     end
     if box and WorldMapFrame and WorldMapFrame:IsShown() then
         UpdateGroupBox()

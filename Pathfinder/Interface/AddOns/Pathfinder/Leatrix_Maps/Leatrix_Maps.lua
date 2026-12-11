@@ -16,7 +16,9 @@
 	LeaMapsLC["AddonVer"] = "3.5.44"
 
 	-- Get locale table
-	local void, Leatrix_Maps = ...
+	local ADDON_NAME, Leatrix_Maps = ...
+	local void
+	ADDON_NAME = ADDON_NAME or "Pathfinder"
 	local L = Leatrix_Maps.L
 
 
@@ -33,13 +35,11 @@
 	----------------------------------------------------------------------
 
 	-- ConvertRGBtoColorString does not exist in 3.3.5a
-	if not ConvertRGBtoColorString then
-		function ConvertRGBtoColorString(color)
-			return string.format("|cff%02x%02x%02x",
-				math.floor((color.r or 0) * 255 + 0.5),
-				math.floor((color.g or 0) * 255 + 0.5),
-				math.floor((color.b or 0) * 255 + 0.5))
-		end
+	local ConvertRGBtoColorString = _G.ConvertRGBtoColorString or function(color)
+		return string.format("|cff%02x%02x%02x",
+			math.floor((color.r or 0) * 255 + 0.5),
+			math.floor((color.g or 0) * 255 + 0.5),
+			math.floor((color.b or 0) * 255 + 0.5))
 	end
 
 	-- Zone name -> C_Map mapID lookup (for Icons data keyed by mapID)
@@ -346,8 +346,25 @@
 					tip:SetFrameStrata("TOOLTIP")
 				end
 			end
+			local pendingDetachLarge = false
+			local detachLargeRegenFrame
 			local function DetachLargeMap()
 				if WORLDMAP_SETTINGS.size ~= WORLDMAP_WINDOWED_SIZE then
+					if InCombatLockdown() then
+						pendingDetachLarge = true
+						if not detachLargeRegenFrame then
+							detachLargeRegenFrame = CreateFrame("Frame")
+							detachLargeRegenFrame:SetScript("OnEvent", function(self)
+								self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+								if pendingDetachLarge then
+									pendingDetachLarge = false
+									DetachLargeMap()
+								end
+							end)
+						end
+						detachLargeRegenFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+						return
+					end
 					WorldMapFrame:SetAttribute("UIPanelLayout-area", nil)
 					WorldMapFrame:SetAttribute("UIPanelLayout-allowOtherPanels", true)
 					-- The fullscreen map grabs the keyboard, which blocks movement
@@ -833,10 +850,19 @@
 			end
 
 			-- Append zone levels (and fishing) to WorldMapFrameAreaLabel, like WDM
+			local lastAreaRaw, lastAreaFormatted, lastAreaShowFish, lastAreaPlayerLvl
 			WorldMapButton:HookScript("OnUpdate", function()
 				if LeaMapsLC["ShowZoneLevels"] ~= "On" then return end
 				local text = WorldMapFrameAreaLabel:GetText()
-				if not text or text == "" then return end
+				if not text or text == "" or text == lastAreaFormatted then return end
+
+				local showFish = (LeaMapsLC["ShowFishingLevels"] == "On")
+				local pLvl = UnitLevel("player")
+				if text == lastAreaRaw and showFish == lastAreaShowFish and pLvl == lastAreaPlayerLvl and lastAreaFormatted then
+					WorldMapFrameAreaLabel:SetText(lastAreaFormatted)
+					return
+				end
+
 				local data = zoneData[localToEnglish[text] or text]
 				if not data then return end
 
@@ -849,10 +875,14 @@
 					newText = text .. " " .. color .. "(" .. minLvl .. "-" .. maxLvl .. ")" .. FONT_COLOR_CODE_CLOSE
 				end
 
-				if LeaMapsLC["ShowFishingLevels"] == "On" and data[3] then
+				if showFish and data[3] then
 					newText = newText .. "  " .. L["Fishing"] .. ": " .. data[3]
 				end
 
+				lastAreaRaw = text
+				lastAreaShowFish = showFish
+				lastAreaPlayerLvl = pLvl
+				lastAreaFormatted = newText
 				WorldMapFrameAreaLabel:SetText(newText)
 			end)
 
@@ -1036,7 +1066,24 @@
 
 		-- Remove the map from the UI panel system so other panels never move it
 		if customMap then
+		local pendingDetachCustom = false
+		local detachCustomRegenFrame
 		local function DetachMapFromUIPanels()
+			if InCombatLockdown() then
+				pendingDetachCustom = true
+				if not detachCustomRegenFrame then
+					detachCustomRegenFrame = CreateFrame("Frame")
+					detachCustomRegenFrame:SetScript("OnEvent", function(self)
+						self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+						if pendingDetachCustom then
+							pendingDetachCustom = false
+							DetachMapFromUIPanels()
+						end
+					end)
+				end
+				detachCustomRegenFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+				return
+			end
 			WorldMapFrame:SetAttribute("UIPanelLayout-defined", true)
 			WorldMapFrame:SetAttribute("UIPanelLayout-area", nil)
 			WorldMapFrame:SetAttribute("UIPanelLayout-pushable", nil)
@@ -1049,7 +1096,9 @@
 				tip:SetFrameStrata("TOOLTIP")
 			end
 		end
-		UIPanelWindows["WorldMapFrame"] = nil
+		if not InCombatLockdown() then
+			UIPanelWindows["WorldMapFrame"] = nil
+		end
 		DetachMapFromUIPanels()
 
 		-- Blizzard re-registers the panel in WorldMap_ToggleSizeDown, so detach again
@@ -1167,7 +1216,7 @@
 			LeaMapsLC:MakeSL(alphaFrame, "movingOpacity", "Moving", "Drag to set the map opacity for when your character is moving.", 0.1, 1, 0.1, 206, -142, "%.1f")
 			LeaMapsLC:MakeCB(alphaFrame, "NoFadeCursor", "Use stationary opacity while pointing at map", 16, -182, false, "If checked, pointing at the map while your character is moving will cause the stationary opacity setting to be applied.")
 
-			-- 3.3.5a has no PlayerMovementFrameFader
+			-- 3.3.5a has no PlayerMovementFrameFader; parent to WorldMapFrame so 0 ticks run while map is closed
 			local moving
 			local function UpdateFade()
 				if not WorldMapFrame:IsShown() then moving = nil return end
@@ -1181,7 +1230,19 @@
 					WorldMapBlobFrame:SetBorderAlpha(192 * alpha)
 				end
 			end
-			LibStub("AceTimer-3.0"):ScheduleRepeatingTimer(UpdateFade, 0.2)
+			local fadeDriver = CreateFrame("Frame", nil, WorldMapFrame)
+			local fadeElapsed = 0
+			fadeDriver:SetScript("OnUpdate", function(_, elapsed)
+				fadeElapsed = fadeElapsed + elapsed
+				if fadeElapsed >= 0.2 then
+					fadeElapsed = 0
+					UpdateFade()
+				end
+			end)
+			fadeDriver:SetScript("OnHide", function()
+				moving = nil
+				fadeElapsed = 0
+			end)
 
 			local function SetMapOpacity()
 				LeaMapsCB["stationaryOpacity"].f:SetFormattedText("%.0f%%", LeaMapsLC["stationaryOpacity"] * 100)
@@ -1698,15 +1759,20 @@
 									if self.description and self.description ~= "" then
 										title = title .. " (" .. self.description .. ")"
 									end
-									if Questie and Questie.db and Questie.db.char and Questie.db.char._pathfinder_tmp_waypoint then
-										if TomTom.RemoveWaypoint then
+									if Questie and Questie.db and Questie.db.char then
+										if Questie.db.char._pathfinder_tmp_waypoint and TomTom.RemoveWaypoint then
 											TomTom:RemoveWaypoint(Questie.db.char._pathfinder_tmp_waypoint)
 										end
 										Questie.db.char._pathfinder_tmp_waypoint = nil
+										if Questie.db.char._tom_waypoint and TomTom.RemoveWaypoint then
+											TomTom:RemoveWaypoint(Questie.db.char._tom_waypoint)
+										end
+										Questie.db.char._tom_waypoint = nil
 									end
 									local uid = TomTom:AddZWaypoint(c, z, self.coordX, self.coordY, title, false)
 									if uid then
-										TomTom:SetCrazyArrow(uid, 0, title)
+										local arrival = (TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.arrival) or 15
+										TomTom:SetCrazyArrow(uid, arrival, title)
 										if Questie and Questie.db and Questie.db.char then
 											Questie.db.char._pathfinder_tmp_waypoint = uid
 										end
@@ -2223,9 +2289,12 @@
 	----------------------------------------------------------------------
 
 	-- Add textures to panels
-	function LeaMapsLC:CreateBar(name, parent, width, height, anchor, r, g, b, alp, tex)
+	function LeaMapsLC:CreateBar(name, parent, width, height, anchor, r, g, b, alp, tex, desat)
 		local ft = parent:CreateTexture(nil, "BORDER")
 		ft:SetTexture(tex)
+		if desat and ft.SetDesaturated then
+			ft:SetDesaturated(true)
+		end
 		ft:SetSize(width, height)
 		ft:SetPoint(anchor)
 		ft:SetVertexColor(r, g, b, alp)
@@ -2280,8 +2349,8 @@
 			reloadb.f:Hide()
 		end)
 
-		LeaMapsLC:CreateBar("FootTexture", Side, 470, 48, "BOTTOM", 0.5, 0.5, 0.5, 1.0, "Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal-Desaturated.png")
-		LeaMapsLC:CreateBar("MainTexture", Side, 470, 433, "TOPRIGHT", 0.7, 0.7, 0.7, 0.7, "Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal-Desaturated.png")
+		LeaMapsLC:CreateBar("FootTexture", Side, 470, 48, "BOTTOM", 0.5, 0.5, 0.5, 1.0, "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal", true)
+		LeaMapsLC:CreateBar("MainTexture", Side, 470, 433, "TOPRIGHT", 0.7, 0.7, 0.7, 0.7, "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal", true)
 
 		Side:EnableMouse(true)
 		Side:SetMovable(true)
@@ -2717,14 +2786,14 @@
 		local anchorParent = (WorldMapFrame and parent == WorldMapFrame) and WorldMapFrame or parent.f
 		CfgBtn:SetPoint("LEFT", anchorParent, "RIGHT", 0, 0)
 
+		local gearTex = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Icons\\tracker_settings"
 		CfgBtn.t = CfgBtn:CreateTexture(nil, "BORDER")
 		CfgBtn.t:SetAllPoints()
-		CfgBtn.t:SetTexture("Interface\\WorldMap\\Gear_64.png")
-		CfgBtn.t:SetTexCoord(0, 0.50, 0, 0.50)
+		CfgBtn.t:SetTexture(gearTex)
 		CfgBtn.t:SetVertexColor(1.0, 0.82, 0, 1.0)
 
-		CfgBtn:SetHighlightTexture("Interface\\WorldMap\\Gear_64.png")
-		CfgBtn:GetHighlightTexture():SetTexCoord(0, 0.50, 0, 0.50)
+		CfgBtn:SetHighlightTexture(gearTex)
+		CfgBtn:GetHighlightTexture():SetBlendMode("ADD")
 
 		CfgBtn.tiptext = L["Click to configure the settings for this option."]
 		CfgBtn:SetScript("OnEnter", LeaMapsLC.ShowTooltip)
@@ -2802,13 +2871,15 @@
 	stopFrame.t:SetAlpha(0.9)
 
 	stopFrame.mt = stopFrame:CreateTexture(nil, "BORDER")
-	stopFrame.mt:SetTexture("Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal-Desaturated.png")
+	stopFrame.mt:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal")
+	if stopFrame.mt.SetDesaturated then stopFrame.mt:SetDesaturated(true) end
 	stopFrame.mt:SetSize(370, 103)
 	stopFrame.mt:SetPoint("TOPRIGHT")
 	stopFrame.mt:SetVertexColor(0.5, 0.5, 0.5, 1.0)
 
 	stopFrame.ft = stopFrame:CreateTexture(nil, "BORDER")
-	stopFrame.ft:SetTexture("Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal-Desaturated.png")
+	stopFrame.ft:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal")
+	if stopFrame.ft.SetDesaturated then stopFrame.ft:SetDesaturated(true) end
 	stopFrame.ft:SetSize(370, 48)
 	stopFrame.ft:SetPoint("BOTTOM")
 	stopFrame.ft:SetVertexColor(0.5, 0.5, 0.5, 1.0)
@@ -2956,9 +3027,9 @@
 
 	StaticPopupDialogs["LEATRIX_MAPS_MAP_CONFLICT"] = {
 		text = L["%s's world map is enabled. It conflicts with Leatrix Maps.|n|nPlease choose which addon do you want to use for the world map:"],
-		button2 = "Leatrix Maps",
+		button2 = "Pathfinder",
 		OnAccept = function()
-			DisableAddOn("Leatrix_Maps")
+			DisableAddOn(ADDON_NAME)
 			ReloadUI()
 		end,
 		OnCancel = function(self, conflict, reason)
@@ -3175,7 +3246,7 @@
 			LeaMapsDB["MainPanelX"] = LeaMapsLC["MainPanelX"]
 			LeaMapsDB["MainPanelY"] = LeaMapsLC["MainPanelY"]
 
-		elseif event == "ADDON_ACTION_FORBIDDEN" and arg1 == "Leatrix_Maps" then
+		elseif event == "ADDON_ACTION_FORBIDDEN" and (arg1 == ADDON_NAME or arg1 == "Leatrix_Maps") then
 			StaticPopup_Hide("ADDON_ACTION_FORBIDDEN")
 			stopFrame:Show()
 		end
@@ -3212,14 +3283,16 @@
 	PageF.t:SetAlpha(0.9)
 
 	local MainTexture = PageF:CreateTexture(nil, "BORDER")
-	MainTexture:SetTexture("Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal-Desaturated.png")
+	MainTexture:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal")
+	if MainTexture.SetDesaturated then MainTexture:SetDesaturated(true) end
 	MainTexture:SetSize(470, 433)
 	MainTexture:SetPoint("TOPRIGHT")
 	MainTexture:SetVertexColor(0.7, 0.7, 0.7, 0.7)
 	MainTexture:SetTexCoord(0.09, 1, 0, 1)
 
 	local FootTexture = PageF:CreateTexture(nil, "BORDER")
-	FootTexture:SetTexture("Interface\\ACHIEVEMENTFRAME\\UI-GuildAchievement-Parchment-Horizontal-Desaturated.png")
+	FootTexture:SetTexture("Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal")
+	if FootTexture.SetDesaturated then FootTexture:SetDesaturated(true) end
 	FootTexture:SetSize(470, 48)
 	FootTexture:SetPoint("BOTTOM")
 	FootTexture:SetVertexColor(0.5, 0.5, 0.5, 1.0)

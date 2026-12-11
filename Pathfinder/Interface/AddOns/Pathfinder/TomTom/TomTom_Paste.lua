@@ -1,11 +1,14 @@
 --[[--------------------------------------------------------------------------
 --  TomTom_Paste.lua
---  Автономный модуль пакетного импорта координат (/ttpaste /paste)
+--  Batch waypoint coordinate import dialog (/ttpaste, /waypaste)
 ----------------------------------------------------------------------------]]
+
+local L = TomTomLocals or {}
 
 local PasteFrame = CreateFrame("Frame", "TomTomPasteFrame", UIParent)
 PasteFrame:SetSize(400, 300)
 PasteFrame:SetPoint("CENTER")
+PasteFrame:SetFrameStrata("DIALOG")
 PasteFrame:SetBackdrop({
 	bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
 	edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -14,14 +17,17 @@ PasteFrame:SetBackdrop({
 })
 PasteFrame:EnableMouse(true)
 PasteFrame:SetMovable(true)
+PasteFrame:SetClampedToScreen(true)
 PasteFrame:RegisterForDrag("LeftButton")
 PasteFrame:SetScript("OnDragStart", PasteFrame.StartMoving)
 PasteFrame:SetScript("OnDragStop", PasteFrame.StopMovingOrSizing)
 PasteFrame:Hide()
 
+table.insert(UISpecialFrames, "TomTomPasteFrame")
+
 local title = PasteFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 title:SetPoint("TOP", 0, -14)
-title:SetText("TomTom Batch Import (/ttpaste)")
+title:SetText(L["TomTom Batch Import (/ttpaste)"] or "TomTom Batch Import (/ttpaste)")
 
 local scroll = CreateFrame("ScrollFrame", "TomTomPasteScroll", PasteFrame, "UIPanelScrollFrameTemplate")
 scroll:SetPoint("TOPLEFT", 16, -40)
@@ -40,12 +46,12 @@ scroll:SetScrollChild(editBox)
 local btnImport = CreateFrame("Button", nil, PasteFrame, "UIPanelButtonTemplate")
 btnImport:SetSize(100, 24)
 btnImport:SetPoint("BOTTOMLEFT", 16, 12)
-btnImport:SetText("Импорт")
+btnImport:SetText(L["Import"] or "Import")
 
 local btnClose = CreateFrame("Button", nil, PasteFrame, "UIPanelButtonTemplate")
 btnClose:SetSize(100, 24)
 btnClose:SetPoint("BOTTOMRIGHT", -16, 12)
-btnClose:SetText("Закрыть")
+btnClose:SetText(CLOSE or L["Close"] or "Close")
 btnClose:SetScript("OnClick", function() PasteFrame:Hide() end)
 
 btnImport:SetScript("OnClick", function()
@@ -55,7 +61,6 @@ btnImport:SetScript("OnClick", function()
 	local count = 0
 	for line in text:gmatch("[^\r\n]+") do
 		line = line:gsub("^%s+", ""):gsub("%s+$", "")
-		-- Распознаем строки вида /way, /tway или чистые координаты
 		if line:find("^/way") or line:find("^/tway") then
 			local msg = line:gsub("^/%a+%s+", "")
 			SlashCmdList["TOMTOM_WAY"](msg)
@@ -68,7 +73,7 @@ btnImport:SetScript("OnClick", function()
 
 	editBox:SetText("")
 	PasteFrame:Hide()
-	DEFAULT_CHAT_FRAME:AddMessage(string.format("|cffffff78TomTom:|r Импортировано точек: %d", count))
+	DEFAULT_CHAT_FRAME:AddMessage(string.format(L["|cffffff78TomTom:|r Imported %d waypoints."] or "|cffffff78TomTom:|r Imported %d waypoints.", count))
 end)
 
 SLASH_TOMTOM_PASTE1 = "/ttpaste"

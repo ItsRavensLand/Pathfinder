@@ -240,10 +240,10 @@ end
 function TomTom:ShowWaypoint(uid)
 	local point = resolveuid(uid)
 	if point then
-		point.minimap.disabled = not point.data.show_minimap
+		point.minimap.disabled = not point.show_minimap
 		point.minimap:Show()
 
-		point.worldmap.disabled = not point.data.show_worldmap
+		point.worldmap.disabled = not point.show_world
 		point.worldmap:Show()
 	end
 end
@@ -263,9 +263,9 @@ function TomTom:ClearWaypoint(uid)
 
 		-- Clear disabled flags
 		point.minimap.disabled = nil
+		point.minimap.minimap_count = nil
 		point.worldmap.disabled = nil
 
-		point.dlist = nil
 		point.uid = nil
 		if point.dlist then
 			release_dlist(point.dlist)
@@ -343,9 +343,14 @@ do
 	World_OnLeave = Minimap_OnLeave
 	World_OnClick = Minimap_OnClick
 
-	local minimap_count = 0
-
 	function Minimap_OnUpdate(self, elapsed)
+		local count = (self.minimap_count or 0.1) + elapsed
+		if count < 0.1 then
+			self.minimap_count = count
+			return
+		end
+		self.minimap_count = 0
+
 		local dist,x,y = Astrolabe:GetDistanceToIcon(self)
 		local disabled = self.disabled
 
@@ -353,13 +358,6 @@ do
 			self:Hide()
 			return
 		end
-
-		minimap_count = minimap_count + elapsed
-
-		if minimap_count < 0.1 then return end
-
-		-- Reset the counter
-		minimap_count = 0
 
 		local edge = Astrolabe:IsIconOnEdge(self)
 		local data = self.point
@@ -449,7 +447,7 @@ do
 			end
 
 			local data = self.point
-			if data.worldmap and data.show_world and not disabled then
+			if data.worldmap and data.show_world and not self.disabled then
 				local x,y = Astrolabe:PlaceIconOnWorldMap(TomTomMapOverlay, self, data.c, data.z, data.x, data.y)
 				if (x and y and (0 < x and x <= 1) and (0 < y and y <= 1)) then
 					self:Show()

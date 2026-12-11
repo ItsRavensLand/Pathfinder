@@ -19,7 +19,8 @@ local function GetCorpseLocation()
 		return c, z, x, y
 	end
 
-	local oc,oz = GetCurrentMapContinent(), GetCurrentMapZone()
+	local oc, oz = GetCurrentMapContinent(), GetCurrentMapZone()
+	local prevMapID, prevLevel = GetCurrentMapAreaID(), GetCurrentMapDungeonLevel()
 
 	for i=1,select("#", GetMapContinents()) do
 		SetMapZoom(i)
@@ -44,8 +45,15 @@ local function GetCorpseLocation()
 		end
 	end
 
-	-- Restore the map to its previous zoom level
-	SetMapZoom(oc, oz)
+	-- Restore the map to its previous zoom/dungeon level without clobbering instance maps
+	if prevMapID and prevMapID > 0 and (not oz or oz == 0) then
+		SetMapByID(prevMapID)
+		if prevLevel and prevLevel > 0 then
+			SetDungeonMapLevel(prevLevel)
+		end
+	else
+		SetMapZoom(oc, oz)
+	end
 
 	if c and z and x and y then
 		return c,z,x,y
@@ -106,11 +114,13 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, ...)
 			ClearCorpseArrow()
 		end
 	elseif event == "PLAYER_DEAD" then
-		-- Cheat a bit and avoid the map flipping
-		SetMapToCurrentZone()
-		c = GetCurrentMapContinent()
-		z = GetCurrentMapZone()
+		-- Cheat a bit and avoid the map flipping (only outside instances)
 		if not IsInInstance() then
+			if not (WorldMapFrame and WorldMapFrame:IsShown()) then
+				SetMapToCurrentZone()
+			end
+			c = GetCurrentMapContinent()
+			z = GetCurrentMapZone()
 			x,y = GetPlayerMapPosition("player")
 		end
 		StartCorpseSearch()

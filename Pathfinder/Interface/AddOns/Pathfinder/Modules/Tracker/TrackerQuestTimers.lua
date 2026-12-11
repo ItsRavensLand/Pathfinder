@@ -36,6 +36,12 @@ function TrackerQuestTimers:Initialize()
 
     -- All Classic expansions
     WatchFrame:HookScript("OnShow", function()
+        if not Questie.db.profile.trackerEnabled then
+            if Questie.db.profile.hideBlizzardTracker then
+                TrackerQuestTimers:HideBlizzardTimer()
+            end
+            return
+        end
         if Questie.db.profile.showBlizzardQuestTimer then
             TrackerQuestTimers:ShowBlizzardTimer()
         else
@@ -59,8 +65,16 @@ end
 
 function TrackerQuestTimers:HideBlizzardTimer()
     if Questie.IsWotlk or QuestieCompat.Is335 then
-        -- Classic WotLK
-        WatchFrame:Hide()
+        -- Classic WotLK / 3.3.5a (defer if WatchFrame has secure item buttons in combat)
+        if Questie.SetWatchFrameShown then
+            Questie.SetWatchFrameShown(false)
+        elseif InCombatLockdown() then
+            QuestieCombatQueue:Queue(function()
+                if WatchFrame then WatchFrame:Hide() end
+            end)
+        elseif WatchFrame then
+            WatchFrame:Hide()
+        end
     else
         -- Classic WoW: This moves the QuestTimerFrame off screen. A faux Hide().
         -- Otherwise, if the frame is hidden then the OnUpdate doesn't work.
@@ -71,8 +85,16 @@ end
 
 function TrackerQuestTimers:ShowBlizzardTimer()
     if Questie.IsWotlk or QuestieCompat.Is335 then
-        -- Classic WotLK
-        WatchFrame:Show()
+        -- Classic WotLK / 3.3.5a
+        if Questie.SetWatchFrameShown then
+            Questie.SetWatchFrameShown(true)
+        elseif InCombatLockdown() then
+            QuestieCombatQueue:Queue(function()
+                if WatchFrame then WatchFrame:Show() end
+            end)
+        elseif WatchFrame then
+            WatchFrame:Show()
+        end
     else
         -- Classic WoW: This moves the QuestTimerFrame
         -- back its default location. A faux Show()

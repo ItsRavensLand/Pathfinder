@@ -305,12 +305,12 @@ function QuestieFramePool:CreateLine(iconFrame, startX, startY, endX, endY, line
     lineFrame:SetWidth(width);
     lineFrame:SetPoint("TOPLEFT", canvas, "TOPLEFT", framePosX, framePosY)
 
-    line:SetDrawLayer("OVERLAY", -5)
+    line:SetDrawLayer("ARTWORK")
     line:SetStartPoint("TOPLEFT", startX - framePosX, startY - framePosY)
     line:SetEndPoint("TOPLEFT", endX - framePosX, endY - framePosY)
     line:SetThickness(lineWidth);
 
-    lineBorder:SetDrawLayer("OVERLAY", -6)
+    lineBorder:SetDrawLayer("BORDER")
     lineBorder:SetStartPoint("TOPLEFT", startX - framePosX, startY - framePosY)
     lineBorder:SetEndPoint("TOPLEFT", endX - framePosX, endY - framePosY)
     lineBorder:SetThickness(lineWidth+2);

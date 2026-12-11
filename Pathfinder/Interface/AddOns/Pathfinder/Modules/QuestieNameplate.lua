@@ -359,6 +359,14 @@ function _QuestieNameplate.RemoveFrame(guid)
     npFrames[guid] = nil
 end
 
+local scratchEntries = {}
+local scratchEntryPool = {}
+local scratchSeen = {}
+local scratchLines = {}
+local function sortEntriesByKey(a, b)
+    return a.sortKey < b.sortKey
+end
+
 ---@param tooltips table<string, table>
 function _QuestieNameplate.GetValidIcon(tooltips) -- collects all valid (incomplete) quest objectives for this mob
     if (not tooltips) then
@@ -366,8 +374,12 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- collects all valid (incompl
     end
 
     local firstIcon = nil
-    local entries = {}
-    local seen = {}
+    for i = 1, #scratchEntries do
+        scratchEntryPool[#scratchEntryPool + 1] = scratchEntries[i]
+        scratchEntries[i] = nil
+    end
+    wipe(scratchSeen)
+    wipe(scratchLines)
 
     for _, tooltip in pairs(tooltips) do
         local questId = tooltip.questId
@@ -464,13 +476,13 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- collects all valid (incompl
                         displayText = displayText .. " (" .. cur .. "/" .. max .. ")"
                     end
 
-                    local dedupKey = tostring(questId or "") .. ":" .. tostring(obj.Index or displayText)
-                    if displayText ~= "" and not seen[dedupKey] then
-                        seen[dedupKey] = true
-                        entries[#entries + 1] = {
-                            sortKey = (questId or 0) * 100 + (obj.Index or 0),
-                            text = displayText,
-                        }
+                    local dedupKey = (questId or 0) * 100 + (obj.Index or 0)
+                    if displayText ~= "" and not scratchSeen[dedupKey] then
+                        scratchSeen[dedupKey] = true
+                        local entry = table.remove(scratchEntryPool) or {}
+                        entry.sortKey = dedupKey
+                        entry.text = displayText
+                        scratchEntries[#scratchEntries + 1] = entry
                     end
                 end
             end
@@ -481,14 +493,13 @@ function _QuestieNameplate.GetValidIcon(tooltips) -- collects all valid (incompl
         return nil
     end
 
-    if #entries > 1 then
-        table.sort(entries, function(a, b) return a.sortKey < b.sortKey end)
+    if #scratchEntries > 1 then
+        table.sort(scratchEntries, sortEntriesByKey)
     end
 
-    local lines = {}
-    for i = 1, #entries do
-        lines[i] = entries[i].text
+    for i = 1, #scratchEntries do
+        scratchLines[i] = scratchEntries[i].text
     end
 
-    return firstIcon, table.concat(lines, "\n")
+    return firstIcon, table.concat(scratchLines, "\n")
 end

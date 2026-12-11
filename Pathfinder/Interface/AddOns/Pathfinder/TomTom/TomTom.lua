@@ -3,6 +3,7 @@
 ----------------------------------------------------------------------------]]
 
 -- Simple localization table for messages
+local ADDON_NAME = ...
 local L = TomTomLocals
 local Astrolabe = DongleStub("Astrolabe-0.4")
 local ldb = LibStub("LibDataBroker-1.1")
@@ -22,7 +23,7 @@ TomTom = {
 		self.eventFrame:UnregisterEvent(event)
 		self.events[event] = nil
 	end,
-	version = GetAddOnMetadata("TomTom", "Version")
+	version = GetAddOnMetadata(ADDON_NAME or "Pathfinder", "Version") or "1.2.0"
 }
 
 if TomTom.version == "wowi:revision" then TomTom.version = "SVN" end
@@ -39,8 +40,9 @@ TomTom:RegisterEvent("ADDON_LOADED")
 -- Local definitions
 local GetCurrentCursorPosition
 local WorldMap_OnUpdate
-local Block_OnClick,Block_OnUpdate,BlockOnEnter,BlockOnLeave
+local Block_OnClick,Block_OnUpdate
 local Block_OnDragStart,Block_OnDragStop
+local TomTomWorldFrame
 local callbackTbl
 local RoundCoords
 
@@ -149,7 +151,7 @@ function TomTom:ADDON_LOADED(event, addon)
 		self.waydb.RegisterCallback(self, "OnProfileCopied", "ReloadWaypoints")
 		self.waydb.RegisterCallback(self, "OnProfileReset", "ReloadWaypoints")
 
-		self.tooltip = CreateFrame("GameTooltip", "TomTomTooltip", nil, "GameTooltipTemplate")
+		self.tooltip = _G["TomTomTooltip"] or CreateFrame("GameTooltip", "TomTomTooltip", UIParent, "GameTooltipTemplate")
         self.tooltip:SetFrameStrata("DIALOG")
 
 		self.dropdown = CreateFrame("Frame", "TomTomDropdown", nil, "UIDropDownMenuTemplate")
@@ -367,8 +369,6 @@ function TomTom:ShowHideCoordBlock()
 			-- Set behavior scripts
 			TomTomBlock:SetScript("OnUpdate", Block_OnUpdate)
 			TomTomBlock:SetScript("OnClick", Block_OnClick)
-			TomTomBlock:SetScript("OnEnter", Block_OnEnter)
-			TomTomBlock:SetScript("OnLeave", Block_OnLeave)
 			TomTomBlock:SetScript("OnDragStop", Block_OnDragStop)
 			TomTomBlock:SetScript("OnDragStart", Block_OnDragStart)
 		end
@@ -404,7 +404,7 @@ local world_click_verify = {
 local origScript = WorldMapButton_OnClick
 WorldMapButton_OnClick = function(self, ...)
 	local mouseButton, button = ...
-	if mouseButton == "RightButton" then
+	if mouseButton == "RightButton" and TomTom.db and TomTom.db.profile and TomTom.db.profile.worldmap and TomTom.db.profile.worldmap.clickcreate then
 		-- Check for all the modifiers that are currently set
 		for mod in TomTom.db.profile.worldmap.create_modifier:gmatch("[ACS]") do
 			if not world_click_verify[mod] or not world_click_verify[mod]() then
@@ -919,6 +919,7 @@ local continentMapFile = {
 	[1] = "Kalimdor",
 	[2] = "Azeroth",
 	[3] = "Expansion01",
+	[4] = "Northrend",
 }
 local reverseMapFileC = {}
 local reverseMapFileZ = {}
@@ -929,10 +930,12 @@ for C = 1, #Astrolabe.ContinentList do
 		reverseMapFileZ[mapFile] = Z
 	end
 end
-for C = -1, 3 do
+for C = -1, 4 do
 	local mapFile = continentMapFile[C]
-	reverseMapFileC[mapFile] = C
-	reverseMapFileZ[mapFile] = 0
+	if mapFile then
+		reverseMapFileC[mapFile] = C
+		reverseMapFileZ[mapFile] = 0
+	end
 end
 
 function TomTom:GetMapFile(C, Z)
@@ -973,42 +976,97 @@ do
 		return cx, cy
 	end
 
-	local coord_fmt = "%%.%df, %%.%df"
+	local coord_fmts = {
+		[0] = "%.0f, %.0f",
+		[1] = "%.1f, %.1f",
+		[2] = "%.2f, %.2f",
+	}
+	local player_coord_fmts = {
+		[0] = "Player: %.0f, %.0f",
+		[1] = "Player: %.1f, %.1f",
+		[2] = "Player: %.2f, %.2f",
+	}
+	local cursor_coord_fmts = {
+		[0] = "Cursor: %.0f, %.0f",
+		[1] = "Cursor: %.1f, %.1f",
+		[2] = "Cursor: %.2f, %.2f",
+	}
 	function RoundCoords(x,y,prec)
-		local fmt = coord_fmt:format(prec, prec)
+		local fmt = coord_fmts[prec] or ("%%.%df, %%.%df"):format(prec, prec)
 		return fmt:format(x*100, y*100)
 	end
 
+	local wmElapsed = 0
+	local lastWMPx, lastWMPy, lastWMCx, lastWMCy
 	function WorldMap_OnUpdate(self, elapsed)
+		wmElapsed = wmElapsed + elapsed
+		if wmElapsed < 0.08 then return end
+		wmElapsed = 0
+
 		local c,z,x,y = Astrolabe:GetCurrentPlayerPosition()
 		local opt = TomTom.db.profile
 
 		if not x or not y then
-			self.Player:SetText("Player: ---")
+			if lastWMPx ~= -1 then
+				lastWMPx, lastWMPy = -1, -1
+				self.Player:SetText("Player: ---")
+			end
 		else
-			self.Player:SetFormattedText("Player: %s", RoundCoords(x, y, opt.mapcoords.playeraccuracy))
+			local acc = opt.mapcoords.playeraccuracy or 2
+			local mult = 10 ^ acc
+			local rx = math.floor(x * 100 * mult + 0.5) / mult
+			local ry = math.floor(y * 100 * mult + 0.5) / mult
+			if rx ~= lastWMPx or ry ~= lastWMPy then
+				lastWMPx, lastWMPy = rx, ry
+				self.Player:SetFormattedText(player_coord_fmts[acc] or "Player: %.2f, %.2f", rx, ry)
+			end
 		end
 
 		local cX, cY = GetCurrentCursorPosition()
 
 		if not cX or not cY then
-			self.Cursor:SetText("Cursor: ---")
+			if lastWMCx ~= -1 then
+				lastWMCx, lastWMCy = -1, -1
+				self.Cursor:SetText("Cursor: ---")
+			end
 		else
-			self.Cursor:SetFormattedText("Cursor: %s", RoundCoords(cX, cY, opt.mapcoords.cursoraccuracy))
+			local acc = opt.mapcoords.cursoraccuracy or 2
+			local mult = 10 ^ acc
+			local rx = math.floor(cX * 100 * mult + 0.5) / mult
+			local ry = math.floor(cY * 100 * mult + 0.5) / mult
+			if rx ~= lastWMCx or ry ~= lastWMCy then
+				lastWMCx, lastWMCy = rx, ry
+				self.Cursor:SetFormattedText(cursor_coord_fmts[acc] or "Cursor: %.2f, %.2f", rx, ry)
+			end
 		end
 	end
 end
 
 do 
+	local blockElapsed = 0.1
+	local lastBlockX, lastBlockY, lastBlockAcc
 	function Block_OnUpdate(self, elapsed)
+		blockElapsed = blockElapsed + elapsed
+		if blockElapsed < 0.1 then return end
+		blockElapsed = 0
+
 		local c,z,x,y = Astrolabe:GetCurrentPlayerPosition()
 		local opt = TomTom.db.profile
 
 		if not x or not y then
 			-- Hide the frame when we have no coordinates
+			lastBlockX, lastBlockY = nil, nil
 			self:Hide()
 		else
-			self.Text:SetFormattedText("%s", RoundCoords(x, y, opt.block.accuracy))
+			local acc = opt.block.accuracy or 2
+			local mult = 10 ^ acc
+			local rx = math.floor(x * 100 * mult + 0.5) / mult
+			local ry = math.floor(y * 100 * mult + 0.5) / mult
+			if rx ~= lastBlockX or ry ~= lastBlockY or acc ~= lastBlockAcc then
+				lastBlockX, lastBlockY, lastBlockAcc = rx, ry, acc
+				local fmt = (acc == 0 and "%.0f, %.0f") or (acc == 1 and "%.1f, %.1f") or "%.2f, %.2f"
+				self.Text:SetFormattedText(fmt, rx, ry)
+			end
 		end
 	end
 
@@ -1024,8 +1082,9 @@ do
 
     function Block_OnClick(self, button, down) 
         local c,z,x,y = Astrolabe:GetCurrentPlayerPosition() 
-        local zone = TomTom:GetMapFile(c, z)	
-        local desc = format("%s: %.2f, %.2f", zone, x*100, y*100) 
+        if not c or not z or not x or not y then return end
+        local zone = TomTom:GetMapFile(c, z) or GetRealZoneText() or UNKNOWN
+        local desc = string.format("%s: %.2f, %.2f", zone, x*100, y*100) 
         TomTom:AddZWaypoint(c, z, x*100, y*100, desc) 
     end 
 end
@@ -1082,6 +1141,7 @@ SLASH_TOMTOM_WAYBACK1 = "/wayb"
 SLASH_TOMTOM_WAYBACK2 = "/wayback"
 SlashCmdList["TOMTOM_WAYBACK"] = function(msg)
 	local backc,backz,backx,backy = Astrolabe:GetCurrentPlayerPosition()
+	if not backc or not backz or not backx or not backy then return end
 	TomTom:AddZWaypoint(backc, backz, backx*100, backy*100, L["Wayback"])
 end
 
@@ -1120,7 +1180,11 @@ SlashCmdList["TOMTOM_WAY"] = function(msg)
 				end
 			end
 
-			if #matches > 5 then
+			if #matches == 0 then
+				local msg = string.format(L["Found %d possible matches for zone %s.  Please be more specific"], 0, tokens[2])
+				ChatFrame1:AddMessage(msg)
+				return
+			elseif #matches > 5 then
 				local msg = string.format(L["Found %d possible matches for zone %s.  Please be more specific"], #matches, tokens[2])
 				ChatFrame1:AddMessage(msg)
 				return

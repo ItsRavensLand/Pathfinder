@@ -401,8 +401,10 @@ function QuestieInit:Init()
         local blizzWatchFrame = WatchFrame or QuestTimerFrame
 
         if Questie.IsWotlk or QuestieCompat.Is335 then
-            -- Classic WotLK / 3.3.5a
-            if blizzWatchFrame then
+            -- Classic WotLK / 3.3.5a (combat-safe in case of mid-combat /reload)
+            if Questie.SetWatchFrameShown then
+                Questie.SetWatchFrameShown(false)
+            elseif blizzWatchFrame and not InCombatLockdown() then
                 blizzWatchFrame:Hide()
             end
         else

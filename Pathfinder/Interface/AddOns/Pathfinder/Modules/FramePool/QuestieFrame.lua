@@ -183,6 +183,7 @@ function _Qframe:OnClick(button)
             if self.data and self.data.QuestData then
                 ChatEdit_InsertLink(QuestieLink:GetQuestLinkString(self.data.QuestData.level, self.data.QuestData.name, self.data.Id))
             end
+            return
         elseif IsShiftKeyDown() then
             if self.data and self.data.Type == "available" then
                 StaticPopupDialogs["QUESTIE_CONFIRMHIDE"]:SetQuest(self.data.Id)
@@ -190,13 +191,13 @@ function _Qframe:OnClick(button)
             elseif self.data and self.data.Type == "manual" and not (self.data.ManualTooltipData and self.data.ManualTooltipData.disableShiftToRemove) then
                 QuestieMap:UnloadManualFrames(self.data.id)
             end
+            return
         end
     end
 
     -- Pathfinder: Questie -> TomTom direct event bridge (LeftClick on quest/map pins)
-    -- Left-click a quest pin: set a transient TomTom waypoint + direction HUD,
-    -- clear any previously active temporary waypoint, and inhibit click
-    -- pass-through to the map zoom/pan behavior.
+    -- Resolves continent/zone from self.UiMapID so continent-view and minimap clicks
+    -- always target the pin's actual local zone coordinates.
     if self and self.UiMapID and button == "LeftButton" and not IsShiftKeyDown() and not IsControlKeyDown() and not IsAltKeyDown() then
         local title
         if self.data and self.data.Name then
@@ -207,31 +208,38 @@ function _Qframe:OnClick(button)
             title = "Questie pin"
         end
 
-        -- continent/zone/coords: Questie stores coords in 0-100 space; TomTom
-        -- AddZWaypoint expects continent, zone, x, y (x/y in same 0-100 space
-        -- used by the underlying Astrolabe/TomTom mapfile lookup).
-        local c = GetCurrentMapContinent and GetCurrentMapContinent() or 0
-        local z = GetCurrentMapZone and GetCurrentMapZone() or 0
         local x = self.x or 0
         local y = self.y or 0
 
-        -- Clear any previously active temporary questie waypoint.
-        if TomTom and TomTom.RemoveWaypoint then
-            if Questie.db and Questie.db.char and Questie.db.char._pathfinder_tmp_waypoint then
+        if TomTom and TomTom.RemoveWaypoint and Questie.db and Questie.db.char then
+            if Questie.db.char._pathfinder_tmp_waypoint then
                 TomTom:RemoveWaypoint(Questie.db.char._pathfinder_tmp_waypoint)
                 Questie.db.char._pathfinder_tmp_waypoint = nil
             end
+            if Questie.db.char._tom_waypoint then
+                TomTom:RemoveWaypoint(Questie.db.char._tom_waypoint)
+                Questie.db.char._tom_waypoint = nil
+            end
         end
 
-        -- Register waypoint via TomTom:AddZWaypoint(c, z, x, y, title, false)
-        -- and point the direction HUD via TomTom:SetCrazyArrow(uid, 0, title).
         if TomTom and TomTom.AddZWaypoint and TomTom.SetCrazyArrow then
-            local uid = TomTom:AddZWaypoint(c, z, x, y, title, false)
-            if uid then
-                TomTom:SetCrazyArrow(uid, 0, title)
-                if Questie.db and Questie.db.char then
-                    Questie.db.char._pathfinder_tmp_waypoint = uid
+            local uid
+            if QuestieCompat and QuestieCompat.TomTom_AddWaypoint then
+                uid = QuestieCompat.TomTom_AddWaypoint(title, self.UiMapID, x, y)
+            end
+            if not uid and not self.miniMapIcon then
+                local c = GetCurrentMapContinent and GetCurrentMapContinent() or 0
+                local z = GetCurrentMapZone and GetCurrentMapZone() or 0
+                if c > 0 and z > 0 then
+                    uid = TomTom:AddZWaypoint(c, z, x, y, title, false)
+                    if uid then
+                        local arrival = (TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.arrival) or 15
+                        TomTom:SetCrazyArrow(uid, arrival, title)
+                    end
                 end
+            end
+            if uid and Questie.db and Questie.db.char then
+                Questie.db.char._pathfinder_tmp_waypoint = uid
             end
         end
     end

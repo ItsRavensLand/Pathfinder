@@ -104,9 +104,14 @@ end
 ---@param x number X coordinate
 ---@param y number Y coordinate
 function TrackerUtils:SetTomTomTarget(title, zone, x, y)
-    if TomTom and TomTom.AddWaypoint then
-        if Questie.db.char._tom_waypoint and TomTom.RemoveWaypoint then -- remove old waypoint
+    if TomTom and (TomTom.AddZWaypoint or TomTom.AddWaypoint) then
+        if Questie.db.char._tom_waypoint and TomTom.RemoveWaypoint then
             TomTom:RemoveWaypoint(Questie.db.char._tom_waypoint)
+            Questie.db.char._tom_waypoint = nil
+        end
+        if Questie.db.char._pathfinder_tmp_waypoint and TomTom.RemoveWaypoint then
+            TomTom:RemoveWaypoint(Questie.db.char._pathfinder_tmp_waypoint)
+            Questie.db.char._pathfinder_tmp_waypoint = nil
         end
         local uiMapId = ZoneDB:GetUiMapIdByAreaId(zone)
 

@@ -765,11 +765,19 @@ end
 SLASH_TOMTOM1 = "/tomtom"
 local blizzPanel
 SlashCmdList["TOMTOM"] = function(msg)
+	msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+	if msg ~= "blizz" and TomTom and TomTom.OpenConfig then
+		TomTom:OpenConfig()
+		return
+	end
+
 	if not registered then
 		blizzPanel = createBlizzOptions()
 		registered = true
 	end
 
+	-- Call twice to work around WotLK 3.3.5a first-open InterfaceOptionsFrame_OpenToCategory bug
+	InterfaceOptionsFrame_OpenToCategory("TomTom")
 	InterfaceOptionsFrame_OpenToCategory("TomTom")
 end
 

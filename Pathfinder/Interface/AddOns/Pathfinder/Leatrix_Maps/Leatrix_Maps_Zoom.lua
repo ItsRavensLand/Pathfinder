@@ -39,11 +39,15 @@
 
 	-- Previous state for persist-zoom feature
 	LeaMapsZoom.PreviousState = {
-		panX  = 0,
-		panY  = 0,
-		scale = 1,
-		zone  = 0,
+		panX   = 0,
+		panY   = 0,
+		scale  = 1,
+		mapKey = nil,
 	}
+
+	local function getCurrentMapKey()
+		return tostring(GetCurrentMapAreaID() or 0) .. ":" .. tostring(GetCurrentMapDungeonLevel() or 0) .. ":" .. tostring(GetCurrentMapContinent() or 0) .. ":" .. tostring(GetCurrentMapZone() or 0)
+	end
 
 	-- Saved options (persisted via SavedVariables in the TOC)
 	MagnifyOptions = {
@@ -288,10 +292,10 @@
 	----------------------------------------------------------------------
 
 	function LeaMapsZoom.PersistMapScrollAndPan()
-		LeaMapsZoom.PreviousState.panX  = WorldMapScrollFrame:GetHorizontalScroll()
-		LeaMapsZoom.PreviousState.panY  = WorldMapScrollFrame:GetVerticalScroll()
-		LeaMapsZoom.PreviousState.scale = WorldMapDetailFrame:GetScale()
-		LeaMapsZoom.PreviousState.zone  = GetCurrentMapZone()
+		LeaMapsZoom.PreviousState.panX   = WorldMapScrollFrame:GetHorizontalScroll()
+		LeaMapsZoom.PreviousState.panY   = WorldMapScrollFrame:GetVerticalScroll()
+		LeaMapsZoom.PreviousState.scale  = WorldMapDetailFrame:GetScale()
+		LeaMapsZoom.PreviousState.mapKey = getCurrentMapKey()
 	end
 
 	function LeaMapsZoom.AfterScrollOrPan()
@@ -461,7 +465,7 @@
 		WorldMapScrollFrame:SetHorizontalScroll(0)
 		WorldMapScrollFrame:SetVerticalScroll(0)
 
-		if MagnifyOptions.enablePersistZoom and GetCurrentMapZone() == LeaMapsZoom.PreviousState.zone then
+		if MagnifyOptions.enablePersistZoom and LeaMapsZoom.PreviousState.mapKey == getCurrentMapKey() then
 			LeaMapsZoom.SetDetailFrameScale(LeaMapsZoom.PreviousState.scale)
 			WorldMapScrollFrame:SetHorizontalScroll(LeaMapsZoom.PreviousState.panX)
 			WorldMapScrollFrame:SetVerticalScroll(LeaMapsZoom.PreviousState.panY)
@@ -539,9 +543,13 @@
 		centerY = 0,
 	}
 
+	local smoothZoomDriver = CreateFrame("Frame")
+	smoothZoomDriver:Hide()
+
 	local function CancelSmoothZoom()
 		smoothZoom.active = false
 		smoothZoom.targetScale = nil
+		smoothZoomDriver:Hide()
 	end
 
 	local function ApplyZoomScaleFast(num)
@@ -592,9 +600,11 @@
 		scrollFrame:SetVerticalScroll(newScrollV)
 	end
 
-	local smoothZoomDriver = CreateFrame("Frame")
 	smoothZoomDriver:SetScript("OnUpdate", function(_, elapsed)
-		if not smoothZoom.active or not smoothZoom.targetScale then return end
+		if not smoothZoom.active or not smoothZoom.targetScale then
+			smoothZoomDriver:Hide()
+			return
+		end
 		if not WorldMapFrame or not WorldMapFrame:IsShown() then
 			CancelSmoothZoom()
 			return
@@ -655,6 +665,7 @@
 		smoothZoom.centerY = oldScrollV + frameY / curScale
 		smoothZoom.targetScale = newTarget
 		smoothZoom.active = true
+		smoothZoomDriver:Show()
 	end
 
 	function LeaMapsZoom.WorldMapButton_OnMouseDown()

@@ -1243,13 +1243,11 @@
 			if LeaMapsLC and LeaMapsLC["RevealMaps"] == "On" then return 0 end
 			return _origGNMO()
 		end
-		local _orig = WorldMapFrame_Update
-		WorldMapFrame_Update = function()
-			_orig()
+		hooksecurefunc("WorldMapFrame_Update", function()
 			if LeaMapsLC and LeaMapsLC["RevealMaps"] == "On" then
 				updateOverlayTextures()
 			elseif tintApplied then
 				LeaMapsFC.ResetOverlayColors()
 			end
-		end
+		end)
 	end

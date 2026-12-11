@@ -15,7 +15,7 @@ local IsInInstance = IsInInstance
 local L = TomTomLocals
 local ldb = LibStub("LibDataBroker-1.1")
 
--- Предварительный кэш строк дистанции (0 - 1000 ярдов) для полного устранения GC
+-- Pre-cached distance strings (0 - 1000 yards) to avoid per-tick format allocations
 local dist_cache = {}
 for i = 0, 1000 do
 	dist_cache[i] = sformat(L["%d yards"], i)
@@ -23,13 +23,13 @@ end
 
 local function GetFormattedDist(dist)
 	local d = mfloor(dist + 0.5)
-	if d <= 1000 then
-		return dist_cache[d] or sformat(L["%d yards"], d)
+	if d >= 0 and d <= 1000 then
+		return dist_cache[d]
 	end
 	return sformat(L["%d yards"], d)
 end
 
--- Предвычисленный плоский кэш UV-координат спрайта (12 строк по 9 столбцов = 108 кадров)
+-- Precomputed sprite UV coordinate table (12 rows x 9 columns = 108 frames)
 local texcoords_precomputed = {}
 for cell = 0, 107 do
 	local column = cell % 9
@@ -41,7 +41,7 @@ for cell = 0, 107 do
 	texcoords_precomputed[cell] = {xstart, xend, ystart, yend}
 end
 
--- Кэшированные цвета стрелки для избежания unpack() в OnUpdate
+-- Cached arrow RGB components to avoid unpack() inside OnUpdate
 local goodR, goodG, goodB = 0, 1, 0
 local midR, midG, midB = 1, 1, 0
 local badR, badG, badB = 1, 0, 0
@@ -105,7 +105,6 @@ wayframe:SetScript("OnDragStart", OnDragStart)
 wayframe:SetScript("OnDragStop", OnDragStop)
 wayframe:RegisterForDrag("LeftButton")
 wayframe:RegisterEvent("ZONE_CHANGED_NEW_AREA")
-wayframe:RegisterEvent("PLAYER_STARTED_MOVING")
 
 wayframe.arrow = wayframe:CreateTexture(nil, "OVERLAY")
 wayframe.arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow")
@@ -118,7 +117,7 @@ function TomTom:SetCrazyArrow(uid, dist, title)
 	arrive_distance = dist
 	point_title = title 
 
-	if self.profile.arrow.enable then
+	if self.profile.arrow.enable and active_point then
 		wayframe.title:SetText(title or "Unknown waypoint")
 		wayframe:Show()
 	end
@@ -132,19 +131,15 @@ local last_distance = 0
 local tta_throttle = 0
 local speed = 0
 local speed_count = 0
-local update_timer = 0
-local STEP_THROTTLE = 0.06 -- ~16.6 FPS: идеально плавно для стрелки, не грузит Lua GC
 
 local function OnEvent(self, event, ...)
-	if event == "ZONE_CHANGED_NEW_AREA" and TomTom.profile.arrow.enable then
+	if event == "ZONE_CHANGED_NEW_AREA" and active_point and TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.enable then
 		self:Show()
-	elseif event == "PLAYER_STARTED_MOVING" then
-		update_timer = STEP_THROTTLE -- Мгновенно пробуждает стрелку без фриза при старте бега
 	end
 end
 wayframe:SetScript("OnEvent", OnEvent)
 
--- Добавляем в настройки дефолтные значения (если не заданы)
+-- Default distance throttle helper
 local function GetProfileThrottle()
 	if TomTom and TomTom.db and TomTom.db.profile and TomTom.db.profile.arrow then
 		return TomTom.db.profile.arrow.dist_throttle or 0.08
@@ -228,8 +223,8 @@ local function OnUpdate(self, elapsed)
 			arrow:SetTexCoord(xstart, xstart + (53/512), ystart, ystart + (70/512))
 		else
 			if showDownArrow then
-				arrow:SetHeight(56)
-				arrow:SetWidth(42)
+				arrow:SetHeight(42)
+				arrow:SetWidth(56)
 				arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow")
 				showDownArrow = false
 				cached_arrive = false
@@ -268,7 +263,11 @@ wayframe:SetScript("OnUpdate", OnUpdate)
 function TomTom:ShowHideCrazyArrow()
 	UpdateCachedColors()
 	if self.profile.arrow.enable then
-		wayframe:Show()
+		if active_point then
+			wayframe:Show()
+		else
+			wayframe:Hide()
+		end
 
 		if self.profile.arrow.noclick then
 			wayframe:EnableMouse(false)
@@ -296,8 +295,6 @@ function TomTom:ShowHideCrazyArrow()
 		wayframe:Hide()
 	end
 end
-
-wayframe:SetScript("OnUpdate", OnUpdate)
 
 --[[-------------------------------------------------------------------------
 --  Dropdown

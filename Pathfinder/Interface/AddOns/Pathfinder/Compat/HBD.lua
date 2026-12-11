@@ -105,6 +105,7 @@ function HBD:GetPlayerWorldPosition()
     local x, y, uiMapID = HBD:GetPlayerZonePosition()
     if not x or not y then return nil, nil, nil end
 
+    local instanceID
     x, y, instanceID = HBD:GetWorldCoordinatesFromZone(x, y, uiMapID)
     if x and y then
         return x, y, instanceID

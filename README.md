@@ -74,8 +74,8 @@ Running these as detached entities introduces severe architectural friction:
 - **Coordinate Precision:** High-frequency, low-overhead player and cursor coordinates fixed to the map footer.
 
 ### 2. Quest Intelligence Engine
-- **Stripped & Streamlined:** Purged 71 MB of dead build scripts and 36 foreign localizations, reducing memory from ~120 MB to **~25 MB**.
-- **Zero-GC Hotpaths:** Replaced ephemeral table allocations in frame pools and trackers with persistent recycled tables (`collectgarbage("setpause", 140)`).
+- **Stripped & Streamlined:** Purged 71 MB of dead build scripts, duplicate libraries, Season of Discovery databases, and 36 foreign quest/NPC/item database lookup packs, reducing memory from ~120 MB to **~25 MB**.
+- **Zero-GC Hotpaths:** Replaced ephemeral per-frame table/string allocations across waypoint pools, coordinate readouts, map hover labels, and trackers with throttled updates and persistent recycled tables.
 - **Accurate Objective Pins:** Markers for quest givers, quest turn-ins, and active multi-objective requirements.
 
 ### 3. Tactical Guidance Engine
@@ -108,7 +108,8 @@ Running these as detached entities introduces severe architectural friction:
 /pf arrow            Toggle or reposition the Crazy Arrow HUD
 /pf quest            Configure quest marker filters and tracker visibility
 /way [zone] x y name Set a custom navigation waypoint manually
-/cway                Clear the current active waypoint
+/way reset all       Clear all active waypoints
+/cway                Lock the Crazy Arrow onto the closest waypoint
 ```
 
 ---
@@ -129,6 +130,7 @@ Choose one of the two packages on the [Releases](https://github.com/ItsRavensLan
    World of Warcraft/Interface/AddOns/Pathfinder/
    ```
 3. Ensure the folder is named strictly `Pathfinder`, then launch WoW and enable it in **AddOns**.
+   *(If cloning from Git instead of downloading a release archive, copy `Pathfinder/Interface/AddOns/Pathfinder` into `World of Warcraft/Interface/AddOns/Pathfinder`.)*
 
 ---
 

@@ -103,11 +103,12 @@ hooksecurefunc("QuestPOI_DisplayButton", function(parentName, buttonType, button
 
     if poiButton and not hooked[buttonName] then
         poiButton:RegisterForClicks("AnyUp")
+        poiButton:HookScript("OnClick", poi_OnClick)
         hooked[buttonName] = true
     end
 end)
 
--- Безопасный хук для кастомных трекеров (Sirus), не ломающий чистый 3.3.5
+-- Optional hook for custom trackers that expose QuestObjectiveTrackerPOI_OnClick
 if type(rawget(_G, "QuestObjectiveTrackerPOI_OnClick")) == "function" then
     hooksecurefunc("QuestObjectiveTrackerPOI_OnClick", function(self, button)
         poi_OnClick(self, button)

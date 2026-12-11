@@ -105,10 +105,10 @@ function _QuestieAnnounce:AnnounceEnabledAndPlayerInChannel()
 end
 
 function _QuestieAnnounce.GetChatMessageChannel()
-    if IsInRaid() then
+    if UnitInBattleground and UnitInBattleground("player") then
+        return "BATTLEGROUND"
+    elseif IsInRaid() then
         return "RAID"
-    elseif IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
-        return "INSTANCE_CHAT"
     else
         return "PARTY"
     end

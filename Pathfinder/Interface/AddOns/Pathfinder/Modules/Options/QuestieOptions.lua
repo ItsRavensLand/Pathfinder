@@ -92,7 +92,7 @@ function QuestieOptions:OpenConfigWindow()
     end
     if QuestieConfigFrame then
         if not QuestieConfigFrame:IsShown() then
-            PlaySound(882)
+            PlaySound("igMainMenuOpen")
             QuestieConfigFrame:Show()
         else
             QuestieConfigFrame:Hide()

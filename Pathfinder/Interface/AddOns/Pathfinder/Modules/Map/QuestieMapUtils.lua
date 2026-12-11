@@ -32,32 +32,25 @@ function QuestieMap.utils:SetDrawOrder(frame)
         frame:SetFrameLevel(frameLevel)
     end
 
-    -- Draw layer is between -8 and 7, please leave some number above so we don't paint ourselves into a corner...
-    -- These are sorted by order of most common occurrence to reduce if checks; it's less readable but more performant with so many icons
+    -- WotLK 3.3.5a SetDrawLayer takes 1 argument (no Cataclysm numeric sublevels);
+    -- order icon priority using frameLevel offsets instead.
+    local baseLevel = frame:GetFrameLevel()
+    frame.texture:SetDrawLayer("OVERLAY")
     if frame.data then
-        if frame.data.Icon == Questie.ICON_TYPE_AVAILABLE then
-            frame.texture:SetDrawLayer("OVERLAY", 5)
-        elseif frame.data.Icon == Questie.ICON_TYPE_REPEATABLE then
-            frame.texture:SetDrawLayer("OVERLAY", 4)
-        elseif frame.data.Icon == Questie.ICON_TYPE_EVENTQUEST then
-            frame.texture:SetDrawLayer("OVERLAY", 4)
-        elseif frame.data.Icon == Questie.ICON_TYPE_PVPQUEST then
-            frame.texture:SetDrawLayer("OVERLAY", 4)
-        elseif frame.data.Icon == Questie.ICON_TYPE_COMPLETE then
-            frame.texture:SetDrawLayer("OVERLAY", 6)
-        elseif frame.data.Icon == Questie.ICON_TYPE_REPEATABLE_COMPLETE then
-            frame.texture:SetDrawLayer("OVERLAY", 6)
-        elseif frame.data.Icon == Questie.ICON_TYPE_EVENTQUEST_COMPLETE then
-            frame.texture:SetDrawLayer("OVERLAY", 6)
-        elseif frame.data.Icon == Questie.ICON_TYPE_PVPQUEST_COMPLETE then
-            frame.texture:SetDrawLayer("OVERLAY", 6)
-        elseif frame.data.Icon == Questie.ICON_TYPE_SODRUNE then
-            frame.texture:SetDrawLayer("OVERLAY", 6)
-        else
-            frame.texture:SetDrawLayer("OVERLAY", 0)
+        local iconType = frame.data.Icon
+        if iconType == Questie.ICON_TYPE_COMPLETE
+            or iconType == Questie.ICON_TYPE_REPEATABLE_COMPLETE
+            or iconType == Questie.ICON_TYPE_EVENTQUEST_COMPLETE
+            or iconType == Questie.ICON_TYPE_PVPQUEST_COMPLETE
+            or iconType == Questie.ICON_TYPE_SODRUNE then
+            frame:SetFrameLevel(baseLevel + 3)
+        elseif iconType == Questie.ICON_TYPE_AVAILABLE then
+            frame:SetFrameLevel(baseLevel + 2)
+        elseif iconType == Questie.ICON_TYPE_REPEATABLE
+            or iconType == Questie.ICON_TYPE_EVENTQUEST
+            or iconType == Questie.ICON_TYPE_PVPQUEST then
+            frame:SetFrameLevel(baseLevel + 1)
         end
-    else
-        frame.texture:SetDrawLayer("OVERLAY", 0)
     end
 end
 

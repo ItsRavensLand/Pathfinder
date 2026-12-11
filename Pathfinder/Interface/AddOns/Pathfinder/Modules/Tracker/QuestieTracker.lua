@@ -2153,6 +2153,9 @@ QuestieTracker.RemoveTrackedAchievement = function(achieveId, isQuestie)
     if not isQuestie then
         if achieveId then
             QuestieTracker:UntrackAchieveId(achieveId)
+            if QuestieCompat.Is335 then
+                QuestieTracker:UpdateAchieveTrackerCache(achieveId)
+            end
             Questie:Debug(Questie.DEBUG_DEVELOP, "[QuestieTracker.RemoveTrackedAchievement] - by Blizzard")
         end
     else
@@ -2211,6 +2214,9 @@ function QuestieTracker:TrackAchieve(achieveId)
     if Questie.db.char.trackedAchievementIds[achieveId] then
         QuestieTracker:UntrackAchieveId(achieveId)
         RemoveTrackedAchievement(achieveId, true)
+        if QuestieCompat.Is335 then
+            QuestieTracker:UpdateAchieveTrackerCache(achieveId)
+        end
         return
     end
 
@@ -2241,8 +2247,9 @@ function QuestieTracker:TrackAchieve(achieveId)
 
         -- Krowi isn't using this check box for their Achievement frame
         if not IsAddOnLoaded("Krowi_AchievementFilter") then
-            mouseFocus = GetMouseFocus():GetName()
-            frameMatch = strmatch(mouseFocus, "(AchievementFrameAchievementsContainerButton%dTracked.*)")
+            local focus = GetMouseFocus()
+            mouseFocus = focus and focus.GetName and focus:GetName() or nil
+            frameMatch = mouseFocus and strmatch(mouseFocus, "(AchievementFrameAchievementsContainerButton%dTracked.*)") or nil
         end
 
         -- Upon first login or reloadui, this frame isn't loaded
@@ -2253,9 +2260,9 @@ function QuestieTracker:TrackAchieve(achieveId)
         -- This check makes sure the only way to track an achieve is through the Blizzard Achievement UI
         if Questie.db.char.trackedAchievementIds[achieveId] then
             Questie.db.char.trackedAchievementIds[achieveId] = nil
-        elseif IsShiftKeyDown() and AchievementFrame:IsShown() then
+        elseif IsShiftKeyDown() and AchievementFrame and AchievementFrame:IsShown() then
             Questie.db.char.trackedAchievementIds[achieveId] = true
-        elseif AchievementFrame:IsShown() and (mouseFocus == frameMatch) then
+        elseif AchievementFrame and AchievementFrame:IsShown() and mouseFocus and (mouseFocus == frameMatch) then
             Questie.db.char.trackedAchievementIds[achieveId] = true
         end
 
@@ -2267,6 +2274,11 @@ function QuestieTracker:TrackAchieve(achieveId)
         -- Forces the 'Achievement Zone' out of a minimized state
         if Questie.db.char.collapsedZones["Achievements"] == true then
             Questie.db.char.collapsedZones["Achievements"] = nil
+        end
+
+        -- WotLK 3.3.5a lacks TRACKED_ACHIEVEMENT_LIST_CHANGED; refresh cache directly
+        if QuestieCompat.Is335 then
+            QuestieTracker:UpdateAchieveTrackerCache(achieveId)
         end
     end
 end

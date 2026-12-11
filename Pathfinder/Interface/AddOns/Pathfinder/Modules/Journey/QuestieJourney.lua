@@ -128,7 +128,7 @@ function QuestieJourney:ToggleJourneyWindow()
     -- There are ways to toggle this function before the frame has been created
     if QuestieJourneyFrame then
         if (not isWindowShown) then
-            PlaySound(882)
+            PlaySound("igMainMenuOpen")
 
             local treeGroup = _QuestieJourney:HandleTabChange(_QuestieJourney.containerCache, _QuestieJourney.lastOpenWindow)
             if treeGroup then

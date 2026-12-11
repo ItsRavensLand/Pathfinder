@@ -236,8 +236,20 @@ for C in ipairs({GetMapContinents()}) do
 end
 
 function QuestieCompat.TomTom_AddWaypoint(title, zone, x, y)
-    local CZ = mapIdToCZ[QuestieCompat.UiMapData[zone].mapID]
-    return TomTom:AddZWaypoint(QuestieCompat.Round(CZ%1 * 10), math.floor(CZ), x, y, title)
+    local mapData = zone and QuestieCompat.UiMapData and QuestieCompat.UiMapData[zone]
+    local rawMapId = mapData and mapData.mapID
+    local CZ = rawMapId and (mapIdToCZ[rawMapId] or mapIdToCZ[math.floor(rawMapId)])
+    if not CZ or not TomTom or not TomTom.AddZWaypoint then
+        return nil
+    end
+    local c = QuestieCompat.Round((CZ % 1) * 10)
+    local z = math.floor(CZ)
+    local uid = TomTom:AddZWaypoint(c, z, x, y, title, false)
+    if uid and TomTom.SetCrazyArrow then
+        local arrival = (TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.arrival) or 15
+        TomTom:SetCrazyArrow(uid, arrival, title)
+    end
+    return uid
 end
 
 -- This function will do its utmost to retrieve some sort of valid position
@@ -903,10 +915,13 @@ function QuestieCompat.GetClassColor(classFilename)
 	return 1, 1, 1, "ffffffff";
 end
 
--- handle tooltip based on the parent frame
+-- handle tooltip based on the parent frame (Pathfinder parents world map pins to WorldMapButton/WorldMapDetailFrame)
 function QuestieCompat.SetupTooltip(frame, OnHide)
-    if (frame:GetParent() == WorldMapFrame) then
-        WorldMapPOIFrame.allowBlobTooltip = OnHide and true or false
+    local parent = frame and frame.GetParent and frame:GetParent()
+    if parent == WorldMapFrame or parent == WorldMapButton or parent == WorldMapDetailFrame or (frame and not frame.miniMapIcon and WorldMapFrame and WorldMapFrame:IsVisible()) then
+        if WorldMapPOIFrame then
+            WorldMapPOIFrame.allowBlobTooltip = OnHide and true or false
+        end
         QuestieCompat.Tooltip = WorldMapTooltip
     else
         QuestieCompat.Tooltip = GameTooltip
@@ -1323,24 +1338,28 @@ function QuestieCompat.UpdateNameplate()
     end
 
     for frame in pairs(npFrames) do
-        local name = getNamePlateText(frame)
-        local key = name and npActiveQuestNPCs[name]
-
-        local icon, questText = key and _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key]) or nil
-
-        if icon then
-            local f = _QuestieNameplate.GetFrame(frame)
-            if questText and questText ~= "" then
-                f.lastText = questText
-            end
-            if f.lastIcon ~= icon or (questText and questText ~= "") then
-                f.lastIcon = icon
-                _QuestieNameplate.UpdateFrameLayout(f, icon, f.lastText)
-            end
-            f:Show()
-        else
-            -- tooltip removed but we still have the frame active, remove it
+        if not frame:IsShown() then
             _QuestieNameplate.RemoveFrame(frame)
+        else
+            local name = getNamePlateText(frame)
+            local key = name and npActiveQuestNPCs[name]
+
+            local icon, questText = key and _QuestieNameplate.GetValidIcon(QuestieTooltips.lookupByKey[key]) or nil
+
+            if icon then
+                local f = _QuestieNameplate.GetFrame(frame)
+                if questText and questText ~= "" then
+                    f.lastText = questText
+                end
+                if f.lastIcon ~= icon or (questText and questText ~= "") then
+                    f.lastIcon = icon
+                    _QuestieNameplate.UpdateFrameLayout(f, icon, f.lastText)
+                end
+                f:Show()
+            else
+                -- tooltip removed but we still have the frame active, remove it
+                _QuestieNameplate.RemoveFrame(frame)
+            end
         end
     end
 end
@@ -1463,6 +1482,7 @@ function QuestieCompat.QuestieEventHandler_RegisterLateEvents()
 
         local lastNumChildren
         QuestieCompat.C_Timer.NewTicker(0.1, function()
+            if IsInInstance and IsInInstance() then return end
             local numChildren = WorldFrame:GetNumChildren()
             if numChildren ~= lastNumChildren then
                 lastNumChildren = numChildren

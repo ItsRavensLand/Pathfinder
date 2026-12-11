@@ -1,6 +1,7 @@
 --[[--------------------------------------------------------------------------
 --  TomTom_GUI.lua
---  Современный автономный UI для TomTom 3.3.5a в стиле Modern Retail / Dragonflight
+--  Standalone Flat Configuration UI for TomTom (WotLK 3.3.5a)
+--  Pages are constructed lazily once and cached (zero leaked frames).
 ----------------------------------------------------------------------------]]
 
 local L = TomTomLocals
@@ -16,9 +17,8 @@ GUI:SetScript("OnDragStop", GUI.StopMovingOrSizing)
 GUI:SetClampedToScreen(true)
 GUI:Hide()
 
-tinsert(UISpecialFrames, "TomTomConfigFrame") -- Закрытие по клавише Esc
+tinsert(UISpecialFrames, "TomTomConfigFrame")
 
--- Базовый стиль окна (Dark Minimalist Backdrop)
 GUI:SetBackdrop({
 	bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
 	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -28,7 +28,6 @@ GUI:SetBackdrop({
 GUI:SetBackdropColor(0.06, 0.06, 0.08, 0.96)
 GUI:SetBackdropBorderColor(0.22, 0.22, 0.26, 1)
 
--- Верхняя панель заголовка
 local titleBar = CreateFrame("Frame", nil, GUI)
 titleBar:SetPoint("TOPLEFT", 4, -4)
 titleBar:SetPoint("TOPRIGHT", -4, -4)
@@ -38,12 +37,10 @@ local titleText = titleBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 titleText:SetPoint("LEFT", 10, 0)
 titleText:SetText("|cffffff78TomTom|r  |cff555555/|r  |cffffd200" .. L["Options"] .. "|r")
 
--- Современная минималистичная кнопка закрытия
 local closeBtn = CreateFrame("Button", nil, titleBar)
 closeBtn:SetSize(18, 18)
 closeBtn:SetPoint("RIGHT", -6, 0)
 
--- Чистая текстура крестика без золотых рамок
 local closeTex = closeBtn:CreateTexture(nil, "ARTWORK")
 closeTex:SetAllPoints()
 closeTex:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
@@ -57,36 +54,30 @@ closeBtn:SetScript("OnLeave", function()
 end)
 closeBtn:SetScript("OnClick", function() GUI:Hide() end)
 
--- Тонкий горизонтальный разделитель под шапкой
 local hLine = GUI:CreateTexture(nil, "ARTWORK")
 hLine:SetPoint("TOPLEFT", 4, -32)
 hLine:SetPoint("TOPRIGHT", -4, -32)
 hLine:SetHeight(1)
 hLine:SetTexture(0.20, 0.20, 0.24, 0.8)
 
--- Вертикальный разделитель между вкладками и контентом
 local vLine = GUI:CreateTexture(nil, "ARTWORK")
 vLine:SetPoint("TOPLEFT", 160, -33)
 vLine:SetPoint("BOTTOMLEFT", 160, 4)
 vLine:SetWidth(1)
 vLine:SetTexture(0.20, 0.20, 0.24, 0.8)
 
--- Область контента со скроллом
 local content = CreateFrame("ScrollFrame", "TomTomGUIContentScroll", GUI, "UIPanelScrollFrameTemplate")
 content:SetPoint("TOPLEFT", 170, -44)
 content:SetPoint("BOTTOMRIGHT", -26, 12)
 
--- Стилизация стандартного скроллбара под плоский стиль
 local scrollBar = _G["TomTomGUIContentScrollScrollBar"]
 if scrollBar then
 	scrollBar:SetWidth(6)
-	-- Скрываем стандартные кнопки со стрелками вверх/вниз
 	local upBtn = _G["TomTomGUIContentScrollScrollBarScrollUpButton"]
 	local downBtn = _G["TomTomGUIContentScrollScrollBarScrollDownButton"]
 	if upBtn then upBtn:Hide() upBtn:SetSize(0.1, 0.1) end
 	if downBtn then downBtn:Hide() downBtn:SetSize(0.1, 0.1) end
 
-	-- Плоский бегунок скроллбара
 	local thumb = scrollBar:GetThumbTexture()
 	if thumb then
 		thumb:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
@@ -100,32 +91,38 @@ contentChild:SetSize(580, 500)
 content:SetScrollChild(contentChild)
 
 -- ============================================================================
--- Система динамического позиционирования и Retail-виджетов
+-- Cached Page & Anonymous Widget Builders (Zero Global Frame Leaks)
 -- ============================================================================
+local categoryPages = {}
+local currentPage = nil
 local currentY = -6
-local widgetUID = 0
 
-local function ClearContent()
-	for _, child in ipairs({contentChild:GetChildren()}) do
-		child:Hide()
-		child:SetParent(nil)
+local function ReadProfilePath(profilePath)
+	local val = TomTom and TomTom.db and TomTom.db.profile
+	for _, part in ipairs(profilePath) do
+		if val then val = val[part] end
 	end
-	for _, region in ipairs({contentChild:GetRegions()}) do
-		region:Hide()
-		if region:GetObjectType() == "FontString" then
-			region:SetText("")
-		end
-	end
-	currentY = -6
+	return val
 end
 
-local function CreateSectionHeader(text)
+local function WriteProfilePath(profilePath, newVal)
+	local ref = TomTom and TomTom.db and TomTom.db.profile
+	if not ref then return end
+	for i = 1, #profilePath - 1 do
+		local key = profilePath[i]
+		if type(ref[key]) ~= "table" then ref[key] = {} end
+		ref = ref[key]
+	end
+	ref[profilePath[#profilePath]] = newVal
+end
+
+local function CreateSectionHeader(page, text)
 	currentY = currentY - 8
-	local fs = contentChild:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	local fs = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	fs:SetPoint("TOPLEFT", 10, currentY)
 	fs:SetText("|cffffd200" .. tostring(text or "") .. "|r")
 
-	local line = contentChild:CreateTexture(nil, "ARTWORK")
+	local line = page:CreateTexture(nil, "ARTWORK")
 	line:SetPoint("TOPLEFT", 10, currentY - 18)
 	line:SetSize(560, 1)
 	line:SetTexture(0.22, 0.22, 0.26, 0.8)
@@ -133,11 +130,7 @@ local function CreateSectionHeader(text)
 	currentY = currentY - 28
 end
 
--- Retail-тумблер (Modern Switch)
-local function CreateSwitch(text, desc, profilePath, updateFunc, col)
-	widgetUID = widgetUID + 1
-	local name = "TomTomSwitch_" .. widgetUID
-
+local function CreateSwitch(page, text, desc, profilePath, updateFunc, col)
 	local x = 10
 	local width = 560
 	if col == 1 then
@@ -148,7 +141,7 @@ local function CreateSwitch(text, desc, profilePath, updateFunc, col)
 		width = 270
 	end
 
-	local row = CreateFrame("Button", name, contentChild)
+	local row = CreateFrame("Button", nil, page)
 	row:SetSize(width, 24)
 	row:SetPoint("TOPLEFT", x, currentY)
 
@@ -172,11 +165,7 @@ local function CreateSwitch(text, desc, profilePath, updateFunc, col)
 	label:SetJustifyH("LEFT")
 	label:SetText(text or "")
 
-	local val = TomTom.db.profile
-	for _, part in ipairs(profilePath) do
-		if val then val = val[part] end
-	end
-	local isChecked = (val and true or false)
+	local isChecked = false
 
 	local function UpdateVisual(state)
 		thumb:ClearAllPoints()
@@ -192,17 +181,18 @@ local function CreateSwitch(text, desc, profilePath, updateFunc, col)
 			thumb:SetVertexColor(0.5, 0.5, 0.55, 1)
 		end
 	end
-	UpdateVisual(isChecked)
+
+	local function Refresh()
+		isChecked = (ReadProfilePath(profilePath) and true or false)
+		UpdateVisual(isChecked)
+	end
+	page.refreshers[#page.refreshers + 1] = Refresh
+	Refresh()
 
 	row:SetScript("OnClick", function()
 		isChecked = not isChecked
 		UpdateVisual(isChecked)
-
-		local ref = TomTom.db.profile
-		for i = 1, #profilePath - 1 do
-			ref = ref[profilePath[i]]
-		end
-		ref[profilePath[#profilePath]] = isChecked
+		WriteProfilePath(profilePath, isChecked)
 		if updateFunc then updateFunc() end
 	end)
 
@@ -214,7 +204,7 @@ local function CreateSwitch(text, desc, profilePath, updateFunc, col)
 			GameTooltip:AddLine(desc, nil, nil, nil, true)
 			GameTooltip:Show()
 		end)
-		row:SetScript("OnLeave", function(self)
+		row:SetScript("OnLeave", function()
 			UpdateVisual(isChecked)
 			GameTooltip:Hide()
 		end)
@@ -226,18 +216,10 @@ local function CreateSwitch(text, desc, profilePath, updateFunc, col)
 	return row
 end
 
--- Retail-слайдер с темным статусбаром
-local function CreateRetailSlider(text, desc, profilePath, minVal, maxVal, step, updateFunc, col)
-	widgetUID = widgetUID + 1
-	local name = "TomTomFlatSlider_" .. widgetUID
+local function CreateFlatSlider(page, text, desc, profilePath, minVal, maxVal, step, updateFunc, col)
+	local x = (col == 2) and 300 or 14
 
-	local x = 14
-	if col == 2 then
-		x = 300
-	end
-
-	-- Базовый контейнер виджета
-	local slider = CreateFrame("Slider", name, contentChild)
+	local slider = CreateFrame("Slider", nil, page)
 	slider:SetPoint("TOPLEFT", x, currentY - 18)
 	slider:SetSize(190, 8)
 	slider:SetMinMaxValues(minVal, maxVal)
@@ -253,29 +235,25 @@ local function CreateRetailSlider(text, desc, profilePath, minVal, maxVal, step,
 	slider:SetBackdropColor(0.12, 0.12, 0.15, 0.95)
 	slider:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
 
-	-- Заголовок слайдера сверху полосы
 	local header = slider:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	header:SetPoint("BOTTOMLEFT", slider, "TOPLEFT", 0, 6)
 	header:SetPoint("RIGHT", slider, "RIGHT", 40, 0)
 	header:SetJustifyH("LEFT")
 	header:SetText(text or "")
 
-	-- Заполняемый прогресс-бар
 	local fill = slider:CreateTexture(nil, "BORDER")
 	fill:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
 	fill:SetVertexColor(0.12, 0.45, 0.85, 0.9)
 	fill:SetPoint("TOPLEFT", slider, "TOPLEFT", 1, -1)
 	fill:SetPoint("BOTTOMLEFT", slider, "BOTTOMLEFT", 1, 1)
 
-	-- Бегунок слайдера
 	local thumb = slider:CreateTexture(nil, "OVERLAY")
 	thumb:SetSize(8, 14)
 	thumb:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
 	thumb:SetVertexColor(0.9, 0.9, 0.95, 1)
 	slider:SetThumbTexture(thumb)
 
-	-- Современное поле ввода значения справа от слайдера
-	local valEdit = CreateFrame("EditBox", name .. "Val", slider)
+	local valEdit = CreateFrame("EditBox", nil, slider)
 	valEdit:SetSize(46, 18)
 	valEdit:SetPoint("LEFT", slider, "RIGHT", 10, 0)
 	valEdit:SetFontObject("GameFontHighlightSmall")
@@ -289,13 +267,6 @@ local function CreateRetailSlider(text, desc, profilePath, minVal, maxVal, step,
 	})
 	valEdit:SetBackdropColor(0.10, 0.10, 0.12, 0.95)
 	valEdit:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
-
-	local ref = TomTom.db.profile
-	for _, part in ipairs(profilePath) do
-		if ref then ref = ref[part] end
-	end
-	ref = tonumber(ref) or minVal
-	slider:SetValue(ref)
 
 	local function FormatVal(val)
 		if step >= 1 then
@@ -312,24 +283,28 @@ local function CreateRetailSlider(text, desc, profilePath, minVal, maxVal, step,
 		valEdit:SetCursorPosition(0)
 		local range = maxVal - minVal
 		local perc = (range > 0) and ((val - minVal) / range) or 0
-		fill:SetWidth(math.max(1, 188 * perc))
+		fill:SetWidth(math.max(1, 188 * math.max(0, math.min(1, perc))))
 	end
-	UpdateVisuals(ref)
 
-	-- Реакция на движение ползунка
-	slider:SetScript("OnValueChanged", function(self, value)
+	local suppressCallback = false
+	local function Refresh()
+		local cur = tonumber(ReadProfilePath(profilePath)) or minVal
+		suppressCallback = true
+		slider:SetValue(cur)
+		UpdateVisuals(cur)
+		suppressCallback = false
+	end
+	page.refreshers[#page.refreshers + 1] = Refresh
+	Refresh()
+
+	slider:SetScript("OnValueChanged", function(_, value)
 		local val = math.floor(value / step + 0.5) * step
 		UpdateVisuals(val)
-
-		local target = TomTom.db.profile
-		for i = 1, #profilePath - 1 do
-			target = target[profilePath[i]]
-		end
-		target[profilePath[#profilePath]] = val
+		if suppressCallback then return end
+		WriteProfilePath(profilePath, val)
 		if updateFunc then updateFunc() end
 	end)
 
-	-- Ручной ввод числа с клавиатуры
 	valEdit:SetScript("OnEnterPressed", function(self)
 		local num = tonumber(self:GetText())
 		if num then
@@ -361,7 +336,7 @@ local function CreateRetailSlider(text, desc, profilePath, minVal, maxVal, step,
 			GameTooltip:AddLine(desc, nil, nil, nil, true)
 			GameTooltip:Show()
 		end)
-		slider:SetScript("OnLeave", function(self)
+		slider:SetScript("OnLeave", function()
 			slider:SetBackdropBorderColor(0.25, 0.25, 0.28, 1)
 			GameTooltip:Hide()
 		end)
@@ -373,13 +348,12 @@ local function CreateRetailSlider(text, desc, profilePath, minVal, maxVal, step,
 	return slider
 end
 
-local function CreateColorPickerRow(colors)
+local function CreateColorPickerRow(page, colors)
 	local startX = 14
 	local y = currentY - 4
 
-	for idx, item in ipairs(colors) do
-		widgetUID = widgetUID + 1
-		local btn = CreateFrame("Button", "TomTomUIColor_" .. widgetUID, contentChild)
+	for _, item in ipairs(colors) do
+		local btn = CreateFrame("Button", nil, page)
 		btn:SetSize(20, 20)
 		btn:SetPoint("TOPLEFT", startX, y)
 
@@ -393,15 +367,22 @@ local function CreateColorPickerRow(colors)
 		swatch:SetPoint("CENTER")
 		swatch:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
 
-		local label = contentChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		local label = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		label:SetPoint("LEFT", btn, "RIGHT", 6, 0)
 		label:SetText(item.text)
 
-		local ref = TomTom.db.profile
-		for _, part in ipairs(item.path) do ref = ref[part] end
-		swatch:SetVertexColor(ref[1], ref[2], ref[3])
+		local function Refresh()
+			local ref = ReadProfilePath(item.path)
+			if ref then
+				swatch:SetVertexColor(ref[1] or 1, ref[2] or 1, ref[3] or 1)
+			end
+		end
+		page.refreshers[#page.refreshers + 1] = Refresh
+		Refresh()
 
 		btn:SetScript("OnClick", function()
+			local ref = ReadProfilePath(item.path)
+			if not ref then return end
 			local function ColorCallback(restore)
 				local r, g, b, a
 				if restore then
@@ -433,8 +414,8 @@ local function CreateColorPickerRow(colors)
 	currentY = currentY - 34
 end
 
-local function CreateButton(text, width, onClick)
-	local btn = CreateFrame("Button", nil, contentChild)
+local function CreateButton(page, text, width, onClick)
+	local btn = CreateFrame("Button", nil, page)
 	btn:SetSize(width or 160, 24)
 	btn:SetPoint("TOPLEFT", 14, currentY - 6)
 
@@ -468,44 +449,54 @@ local function CreateButton(text, width, onClick)
 end
 
 -- ============================================================================
--- Вкладки страниц
+-- Category Pages
 -- ============================================================================
 local tabs = {}
 local activeTab = nil
 
-local function ShowCategory(name)
-	ClearContent()
+local function BuildCategoryPage(name)
+	local page = CreateFrame("Frame", nil, contentChild)
+	page:SetPoint("TOPLEFT", contentChild, "TOPLEFT", 0, 0)
+	page:SetWidth(580)
+	page.refreshers = {}
+	currentY = -6
 
-if name == "arrow" then
-		CreateSectionHeader(L["Waypoint Arrow"])
-		CreateSwitch(L["Enable floating waypoint arrow"], nil, {"arrow", "enable"}, function() TomTom:ShowHideCrazyArrow() end, 1)
-		CreateSwitch(L["Lock waypoint arrow"], L["Locks the waypoint arrow, so it can't be moved accidentally"], {"arrow", "lock"}, nil, 2)
+	local refreshArrow = function() TomTom:ShowHideCrazyArrow() end
+	local refreshBlock = function() TomTom:ShowHideCoordBlock() end
+	local refreshWorldCoords = function() TomTom:ShowHideWorldCoords() end
+	local refreshWaypoints = function() TomTom:ReloadWaypoints() end
+	local refreshPOI = function() TomTom:EnableDisablePOIIntegration() end
 
-		CreateSwitch(L["Show estimated time to arrival"], L["Shows an estimate of how long it will take you to reach the waypoint at your current speed"], {"arrow", "showtta"}, function() TomTom:ShowHideCrazyArrow() end, 1)
-		CreateSwitch(L["Automatically set to next closest waypoint"], nil, {"arrow", "setclosest"}, nil, 2)
+	if name == "arrow" then
+		CreateSectionHeader(page, L["Waypoint Arrow"])
+		CreateSwitch(page, L["Enable floating waypoint arrow"], nil, {"arrow", "enable"}, refreshArrow, 1)
+		CreateSwitch(page, L["Lock waypoint arrow"], L["Locks the waypoint arrow, so it can't be moved accidentally"], {"arrow", "lock"}, nil, 2)
 
-		CreateSwitch(L["Play a sound when arriving at a waypoint"], nil, {"arrow", "enablePing"}, nil, 0)
-		CreateSwitch(L["Automatically set waypoint arrow"], L["When a new waypoint is added, TomTom can automatically set the new waypoint as the \"Crazy Arrow\" waypoint."], {"arrow", "autoqueue"}, nil, 0)
-		CreateSwitch(L["Enable the right-click contextual menu"], nil, {"arrow", "menu"}, nil, 0)
-		CreateSwitch(L["Disable all mouse input"], nil, {"arrow", "noclick"}, function() TomTom:ShowHideCrazyArrow() end, 0)
+		CreateSwitch(page, L["Show estimated time to arrival"], L["Shows an estimate of how long it will take you to reach the waypoint at your current speed"], {"arrow", "showtta"}, refreshArrow, 1)
+		CreateSwitch(page, L["Automatically set to next closest waypoint"], nil, {"arrow", "setclosest"}, nil, 2)
 
-		CreateSectionHeader(L["Arrow display"])
-		CreateRetailSlider(L["Scale"], nil, {"arrow", "scale"}, 0.2, 2.5, 0.05, function() TomTom:ShowHideCrazyArrow() end, 1)
-		CreateRetailSlider(L["Alpha"], nil, {"arrow", "alpha"}, 0.1, 1.0, 0.05, function() TomTom:ShowHideCrazyArrow() end, 2)
+		CreateSwitch(page, L["Play a sound when arriving at a waypoint"], nil, {"arrow", "enablePing"}, nil, 0)
+		CreateSwitch(page, L["Automatically set waypoint arrow"], L["When a new waypoint is added, TomTom can automatically set the new waypoint as the \"Crazy Arrow\" waypoint."], {"arrow", "autoqueue"}, nil, 0)
+		CreateSwitch(page, L["Enable the right-click contextual menu"], nil, {"arrow", "menu"}, nil, 0)
+		CreateSwitch(page, L["Disable all mouse input"], nil, {"arrow", "noclick"}, refreshArrow, 0)
 
-		CreateRetailSlider(L["Title Scale"], nil, {"arrow", "title_scale"}, 0.2, 2.0, 0.05, function() TomTom:ShowHideCrazyArrow() end, 1)
-		CreateRetailSlider(L["\"Arrival Distance\""], L["This setting will control the distance at which the waypoint arrow switches to a downwards arrow, indicating you have arrived at your destination"], {"arrow", "arrival"}, 0, 150, 5, nil, 2)
+		CreateSectionHeader(page, L["Arrow display"])
+		CreateFlatSlider(page, L["Scale"], nil, {"arrow", "scale"}, 0.2, 2.5, 0.05, refreshArrow, 1)
+		CreateFlatSlider(page, L["Alpha"], nil, {"arrow", "alpha"}, 0.1, 1.0, 0.05, refreshArrow, 2)
 
-		CreateRetailSlider(L["Distance update frequency"], L["Controls how frequently the distance to the waypoint is calculated (arrow rotation is always updated every frame)"], {"arrow", "dist_throttle"}, 0.01, 0.3, 0.01, nil, 0)
+		CreateFlatSlider(page, L["Title Scale"], nil, {"arrow", "title_scale"}, 0.2, 2.0, 0.05, refreshArrow, 1)
+		CreateFlatSlider(page, L["\"Arrival Distance\""], L["This setting will control the distance at which the waypoint arrow switches to a downwards arrow, indicating you have arrived at your destination"], {"arrow", "arrival"}, 0, 150, 5, nil, 2)
 
-		CreateSectionHeader(L["Arrow colors"])
-		CreateColorPickerRow({
-			{ text = L["Good color"], path = {"arrow", "goodcolor"}, hasAlpha = false },
-			{ text = L["Middle color"], path = {"arrow", "middlecolor"}, hasAlpha = false },
-			{ text = L["Bad color"], path = {"arrow", "badcolor"}, hasAlpha = false },
+		CreateFlatSlider(page, L["Distance update frequency"], L["Controls how frequently the distance to the waypoint is calculated (arrow rotation is always updated every frame)"], {"arrow", "dist_throttle"}, 0.01, 0.3, 0.01, nil, 0)
+
+		CreateSectionHeader(page, L["Arrow colors"])
+		CreateColorPickerRow(page, {
+			{ text = L["Good color"], path = {"arrow", "goodcolor"}, hasAlpha = false, updateFunc = refreshArrow },
+			{ text = L["Middle color"], path = {"arrow", "middlecolor"}, hasAlpha = false, updateFunc = refreshArrow },
+			{ text = L["Bad color"], path = {"arrow", "badcolor"}, hasAlpha = false, updateFunc = refreshArrow },
 		})
 
-		CreateButton(L["Reset Position"], 180, function()
+		CreateButton(page, L["Reset Position"], 180, function()
 			if TomTomCrazyArrow then
 				TomTomCrazyArrow:ClearAllPoints()
 				TomTomCrazyArrow:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -513,23 +504,23 @@ if name == "arrow" then
 		end)
 
 	elseif name == "block" then
-		CreateSectionHeader(L["Coordinate Block"])
-		CreateSwitch(L["Enable coordinate block"], L["Enables a floating block that displays your current position in the current zone"], {"block", "enable"}, function() TomTom:ShowHideCoordBlock() end, 1)
-		CreateSwitch(L["Lock coordinate block"], L["Locks the coordinate block so it can't be accidentally dragged to another location"], {"block", "lock"}, nil, 2)
+		CreateSectionHeader(page, L["Coordinate Block"])
+		CreateSwitch(page, L["Enable coordinate block"], L["Enables a floating block that displays your current position in the current zone"], {"block", "enable"}, refreshBlock, 1)
+		CreateSwitch(page, L["Lock coordinate block"], L["Locks the coordinate block so it can't be accidentally dragged to another location"], {"block", "lock"}, nil, 2)
 
-		CreateSectionHeader(L["Display Settings"])
-		CreateRetailSlider(L["Coordinate Accuracy"], nil, {"block", "accuracy"}, 0, 2, 1, nil, 1)
-		CreateRetailSlider(L["Font size"], nil, {"block", "fontsize"}, 8, 24, 1, function() TomTom:ShowHideCoordBlock() end, 2)
+		CreateSectionHeader(page, L["Display Settings"])
+		CreateFlatSlider(page, L["Coordinate Accuracy"], nil, {"block", "accuracy"}, 0, 2, 1, nil, 1)
+		CreateFlatSlider(page, L["Font size"], nil, {"block", "fontsize"}, 8, 24, 1, refreshBlock, 2)
 
-		CreateRetailSlider(L["Block width"], nil, {"block", "width"}, 50, 250, 5, function() TomTom:ShowHideCoordBlock() end, 1)
-		CreateRetailSlider(L["Block height"], nil, {"block", "height"}, 15, 60, 1, function() TomTom:ShowHideCoordBlock() end, 2)
+		CreateFlatSlider(page, L["Block width"], nil, {"block", "width"}, 50, 250, 5, refreshBlock, 1)
+		CreateFlatSlider(page, L["Block height"], nil, {"block", "height"}, 15, 60, 1, refreshBlock, 2)
 
-		CreateColorPickerRow({
-			{ text = L["Background color"], path = {"block", "bgcolor"}, hasAlpha = true, updateFunc = function() TomTom:ShowHideCoordBlock() end },
-			{ text = L["Border color"], path = {"block", "bordercolor"}, hasAlpha = true, updateFunc = function() TomTom:ShowHideCoordBlock() end },
+		CreateColorPickerRow(page, {
+			{ text = L["Background color"], path = {"block", "bgcolor"}, hasAlpha = true, updateFunc = refreshBlock },
+			{ text = L["Border color"], path = {"block", "bordercolor"}, hasAlpha = true, updateFunc = refreshBlock },
 		})
 
-		CreateButton(L["Reset Position"], 180, function()
+		CreateButton(page, L["Reset Position"], 180, function()
 			if TomTomBlock then
 				TomTomBlock:ClearAllPoints()
 				TomTomBlock:SetPoint("TOP", Minimap, "BOTTOM", -20, -10)
@@ -537,60 +528,81 @@ if name == "arrow" then
 		end)
 
 	elseif name == "map" then
-		CreateSectionHeader(L["World Map"])
-		CreateSwitch(L["Enable world map waypoints"], nil, {"worldmap", "enable"}, function() TomTom:ReloadWaypoints() end, 1)
-		CreateSwitch(L["Enable mouseover tooltips"], nil, {"worldmap", "tooltip"}, nil, 2)
-		CreateSwitch(L["Allow control-right clicking on map to create new waypoint"], nil, {"worldmap", "clickcreate"}, nil, 0)
-		CreateSwitch(L["Enable the right-click contextual menu"], nil, {"worldmap", "menu"}, nil, 0)
+		CreateSectionHeader(page, L["World Map"])
+		CreateSwitch(page, L["Enable world map waypoints"], nil, {"worldmap", "enable"}, refreshWaypoints, 1)
+		CreateSwitch(page, L["Enable mouseover tooltips"], nil, {"worldmap", "tooltip"}, nil, 2)
+		CreateSwitch(page, L["Allow control-right clicking on map to create new waypoint"], nil, {"worldmap", "clickcreate"}, nil, 0)
+		CreateSwitch(page, L["Enable the right-click contextual menu"], nil, {"worldmap", "menu"}, nil, 0)
 
-		CreateSectionHeader(L["Player Coordinates"])
-		CreateSwitch(L["Enable showing player coordinates"], nil, {"mapcoords", "playerenable"}, function() TomTom:ShowHideWorldCoords() end, 1)
-		CreateRetailSlider(L["Player coordinate accuracy"], nil, {"mapcoords", "playeraccuracy"}, 0, 2, 1, nil, 2)
+		CreateSectionHeader(page, L["Player Coordinates"])
+		CreateSwitch(page, L["Enable showing player coordinates"], nil, {"mapcoords", "playerenable"}, refreshWorldCoords, 1)
+		CreateFlatSlider(page, L["Player coordinate accuracy"], nil, {"mapcoords", "playeraccuracy"}, 0, 2, 1, nil, 2)
 
-		CreateSectionHeader(L["Cursor Coordinates"])
-		CreateSwitch(L["Enable showing cursor coordinates"], nil, {"mapcoords", "cursorenable"}, function() TomTom:ShowHideWorldCoords() end, 1)
-		CreateRetailSlider(L["Cursor coordinate accuracy"], nil, {"mapcoords", "cursoraccuracy"}, 0, 2, 1, nil, 2)
+		CreateSectionHeader(page, L["Cursor Coordinates"])
+		CreateSwitch(page, L["Enable showing cursor coordinates"], nil, {"mapcoords", "cursorenable"}, refreshWorldCoords, 1)
+		CreateFlatSlider(page, L["Cursor coordinate accuracy"], nil, {"mapcoords", "cursoraccuracy"}, 0, 2, 1, nil, 2)
 
-		CreateSectionHeader(L["Minimap"])
-		CreateSwitch(L["Enable minimap waypoints"], nil, {"minimap", "enable"}, function() TomTom:ReloadWaypoints() end, 1)
-		CreateSwitch(L["Enable mouseover tooltips"], nil, {"minimap", "tooltip"}, nil, 2)
-		CreateSwitch(L["Enable the right-click contextual menu"], nil, {"minimap", "menu"}, nil, 0)
+		CreateSectionHeader(page, L["Minimap"])
+		CreateSwitch(page, L["Enable minimap waypoints"], nil, {"minimap", "enable"}, refreshWaypoints, 1)
+		CreateSwitch(page, L["Enable mouseover tooltips"], nil, {"minimap", "tooltip"}, nil, 2)
+		CreateSwitch(page, L["Enable the right-click contextual menu"], nil, {"minimap", "menu"}, nil, 0)
 
 	elseif name == "poi" then
-		CreateSectionHeader(L["Quest Objectives"])
-		CreateSwitch(L["Enable quest objective click integration"], L["Enables the setting of waypoints when modified-clicking on quest objectives"], {"poi", "enable"}, function() TomTom:EnableDisablePOIIntegration() end, 0)
-		CreateSwitch(L["Enable automatic quest objective waypoints"], L["Enables the automatic setting of quest objective waypoints based on which objective is closest to your current location.  This setting WILL override the setting of manual waypoints."], {"poi", "setClosest"}, function() TomTom:EnableDisablePOIIntegration() end, 0)
+		CreateSectionHeader(page, L["Quest Objectives"])
+		CreateSwitch(page, L["Enable quest objective click integration"], L["Enables the setting of waypoints when modified-clicking on quest objectives"], {"poi", "enable"}, refreshPOI, 0)
+		CreateSwitch(page, L["Enable automatic quest objective waypoints"], L["Enables the automatic setting of quest objective waypoints based on which objective is closest to your current location.  This setting WILL override the setting of manual waypoints."], {"poi", "setClosest"}, refreshPOI, 0)
 
 	elseif name == "feeds" then
-		CreateSectionHeader(L["Data Feeds"])
-		CreateSwitch(L["Provide a LDB data source for coordinates"], nil, {"feeds", "coords"}, nil, 0)
-		CreateRetailSlider(L["Coordinate feed throttle"], nil, {"feeds", "coords_throttle"}, 0, 2.0, 0.05, function()
+		CreateSectionHeader(page, L["Data Feeds"])
+		CreateSwitch(page, L["Provide a LDB data source for coordinates"], nil, {"feeds", "coords"}, nil, 0)
+		CreateFlatSlider(page, L["Coordinate feed throttle"], nil, {"feeds", "coords_throttle"}, 0, 2.0, 0.05, function()
 			if TomTom.UpdateCoordFeedThrottle then
 				TomTom:UpdateCoordFeedThrottle()
 			end
 		end, 1)
-		CreateRetailSlider(L["Coordinate feed accuracy"], nil, {"feeds", "coords_accuracy"}, 0, 2, 1, nil, 2)
+		CreateFlatSlider(page, L["Coordinate feed accuracy"], nil, {"feeds", "coords_accuracy"}, 0, 2, 1, nil, 2)
 
-		CreateSwitch(L["Provide a LDB data source for the crazy-arrow"], nil, {"feeds", "arrow"}, nil, 0)
-		CreateRetailSlider(L["Crazy Arrow feed throttle"], nil, {"feeds", "arrow_throttle"}, 0, 2.0, 0.05, function()
+		CreateSwitch(page, L["Provide a LDB data source for the crazy-arrow"], nil, {"feeds", "arrow"}, nil, 0)
+		CreateFlatSlider(page, L["Crazy Arrow feed throttle"], nil, {"feeds", "arrow_throttle"}, 0, 2.0, 0.05, function()
 			if TomTom.UpdateArrowFeedThrottle then
 				TomTom:UpdateArrowFeedThrottle()
 			end
 		end, 0)
 
 	elseif name == "general" then
-		CreateSectionHeader(L["General Options"])
-		CreateSwitch(L["Announce new waypoints when they are added"], nil, {"general", "announce"}, nil, 0)
-		CreateSwitch(L["Ask for confirmation on \"Remove All\""], nil, {"general", "confirmremoveall"}, nil, 0)
-		CreateSwitch(L["Save new waypoints until I remove them"], nil, {"general", "savewaypoints"}, nil, 0)
-		CreateSwitch(L["Automatically set a waypoint when I die"], nil, {"general", "corpse_arrow"}, nil, 0)
+		CreateSectionHeader(page, L["General Options"])
+		CreateSwitch(page, L["Announce new waypoints when they are added"], nil, {"general", "announce"}, nil, 0)
+		CreateSwitch(page, L["Ask for confirmation on \"Remove All\""], nil, {"general", "confirmremoveall"}, nil, 0)
+		CreateSwitch(page, L["Save new waypoints until I remove them"], nil, {"persistence", "savewaypoints"}, nil, 0)
+		CreateSwitch(page, L["Automatically set a waypoint when I die"], nil, {"general", "corpse_arrow"}, nil, 0)
 
-		CreateRetailSlider(L["Clear waypoint distance"], L["Waypoints can be automatically cleared when you reach them.  This slider allows you to customize the distance in yards that signals your \"arrival\" at the waypoint.  A setting of 0 turns off the auto-clearing feature\n\nChanging this setting only takes effect after reloading your interface."], {"persistence", "cleardistance"}, 0, 150, 1, nil, 0)
+		CreateFlatSlider(page, L["Clear waypoint distance"], L["Waypoints can be automatically cleared when you reach them.  This slider allows you to customize the distance in yards that signals your \"arrival\" at the waypoint.  A setting of 0 turns off the auto-clearing feature\n\nChanging this setting only takes effect after reloading your interface."], {"persistence", "cleardistance"}, 0, 150, 1, nil, 0)
 	end
 
-	local totalHeight = math.abs(currentY) + 10
+	page.totalHeight = math.abs(currentY) + 10
+	page:SetHeight(page.totalHeight)
+	page:Hide()
+	return page
+end
+
+local function ShowCategory(name)
+	if currentPage then
+		currentPage:Hide()
+	end
+	local page = categoryPages[name]
+	if not page then
+		page = BuildCategoryPage(name)
+		categoryPages[name] = page
+	else
+		for i = 1, #page.refreshers do
+			page.refreshers[i]()
+		end
+	end
+	currentPage = page
 	local visibleHeight = content:GetHeight() or 500
-	contentChild:SetHeight(math.max(visibleHeight, totalHeight))
+	contentChild:SetHeight(math.max(visibleHeight, page.totalHeight))
+	content:SetVerticalScroll(0)
+	page:Show()
 end
 
 local function CreateTabButton(label, catKey, index)
@@ -641,11 +653,7 @@ function TomTom:OpenConfig()
 		GUI:Hide()
 	else
 		GUI:Show()
-		tabs[1]:GetScript("OnClick")(tabs[1])
+		local targetTab = activeTab or tabs[1]
+		targetTab:GetScript("OnClick")(targetTab)
 	end
-end
-
-SLASH_TOMTOM_CUSTOM1 = "/tomtom"
-SlashCmdList["TOMTOM_CUSTOM"] = function()
-	TomTom:OpenConfig()
 end

@@ -2,8 +2,8 @@
 ## Title: Pathfinder
 ## Notes: Unified Leatrix Maps + Questie + TomTom for WoW 3.3.5a (WotLK)
 ## Author: Pathfinder
-## Version: 1.1.0
-## SavedVariables: QuestieConfig, QuestieDB, LeaMapsDB, MagnifyOptions, TomTomDB, TomTomWaypoints
+## Version: 1.2.0
+## SavedVariables: QuestieConfig, LeaMapsDB, MagnifyOptions, TomTomDB, TomTomWaypoints
 ## X-Curse-Project-Name: Pathfinder
 ## X-WOW_PROJECT_ID: 11
 

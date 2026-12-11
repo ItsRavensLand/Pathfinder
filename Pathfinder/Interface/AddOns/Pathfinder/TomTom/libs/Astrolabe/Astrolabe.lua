@@ -922,13 +922,20 @@ function Astrolabe:OnUpdate( frame, elapsed )
 end
 
 function Astrolabe:OnShow( frame )
+	-- Never override active dungeon/instance map state (e.g. SetMapZoom(C, 0) clobbering WotLK/WDM dungeon maps)
+	if ( IsInInstance() ) then
+		frame:Hide();
+		return
+	end
 	-- set the world map to a zoom with a valid player position
 	if not ( self.WorldMapVisible ) then
 		SetMapToCurrentZone();
 	end
 	local C, Z = Astrolabe:GetCurrentPlayerPosition();
-	if ( C and C >= 0 ) then
-		SetMapZoom(C, Z);
+	if ( C and C >= 0 and not (self.WorldMapVisible and Z == 0) ) then
+		if ( Z > 0 or not self.WorldMapVisible ) then
+			SetMapZoom(C, Z);
+		end
 	else
 		frame:Hide();
 		return
