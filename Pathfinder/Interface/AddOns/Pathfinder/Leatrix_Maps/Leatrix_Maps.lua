@@ -567,21 +567,31 @@
 				end
 			end
 
-			LeaMapsCB["ListFrameZoneMapEasternMenu"]:HookScript("OnHide", function()
+			LeaMapsCB["ListFrameZoneMapEasternMenu"]:HookScript("OnHide", function(self)
+				if not self._userSelected then return end
+				self._userSelected = false
 				NavZone(mapEasternTable, LeaMapsLC["ZoneMapEasternMenu"])
 			end)
-			LeaMapsCB["ListFrameZoneMapKalimdorMenu"]:HookScript("OnHide", function()
+			LeaMapsCB["ListFrameZoneMapKalimdorMenu"]:HookScript("OnHide", function(self)
+				if not self._userSelected then return end
+				self._userSelected = false
 				NavZone(mapKalimdorTable, LeaMapsLC["ZoneMapKalimdorMenu"])
 			end)
-			LeaMapsCB["ListFrameZoneMapOutlandMenu"]:HookScript("OnHide", function()
+			LeaMapsCB["ListFrameZoneMapOutlandMenu"]:HookScript("OnHide", function(self)
+				if not self._userSelected then return end
+				self._userSelected = false
 				NavZone(mapOutlandTable, LeaMapsLC["ZoneMapOutlandMenu"])
 			end)
-			LeaMapsCB["ListFrameZoneMapNorthrendMenu"]:HookScript("OnHide", function()
+			LeaMapsCB["ListFrameZoneMapNorthrendMenu"]:HookScript("OnHide", function(self)
+				if not self._userSelected then return end
+				self._userSelected = false
 				NavZone(mapNorthrendTable, LeaMapsLC["ZoneMapNorthrendMenu"])
 			end)
 
 			-- Continent dropdown selects zone sub-dropdown
-			LeaMapsCB["ListFrameZoneMapContinentMenu"]:HookScript("OnHide", function()
+			LeaMapsCB["ListFrameZoneMapContinentMenu"]:HookScript("OnHide", function(self)
+				if not self._userSelected then return end
+				self._userSelected = false
 				ekdd:Hide(); kmdd:Hide(); otdd:Hide(); nrdd:Hide(); nodd:Hide()
 				local sel = LeaMapsLC["ZoneMapContinentMenu"]
 				if sel == 1 then
@@ -2657,6 +2667,7 @@
 			dditem:SetScript("OnClick", function()
 				LeaMapsLC[ddname] = k
 				value:SetText(LeaMapsLC[ddname .. "Table"][k])
+				ddlist._userSelected = true
 				ddlist:Hide()
 			end)
 

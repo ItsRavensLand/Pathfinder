@@ -32,11 +32,20 @@ local function BuildZoneLookup()
     return zoneNameToMap
 end
 
+local function TriggerMemberFocusZoom(unit)
+    if not unit or not LeaMapsZoom or not LeaMapsZoom.SnapZoomAndEaseOut then return end
+    local px, py = GetPlayerMapPosition(unit)
+    if px and py and (px > 0 or py > 0) then
+        LeaMapsZoom.SnapZoomAndEaseOut(px, py)
+    end
+end
+
 local function FocusMemberOnMap(member)
     if not member or not member.unit then return end
 
     if UnitIsUnit(member.unit, "player") then
         SetMapToCurrentZone()
+        TriggerMemberFocusZoom("player")
         return
     end
 
@@ -51,6 +60,7 @@ local function FocusMemberOnMap(member)
         local target = lookup[member.zone]
         if target then
             SetMapZoom(target.c, target.z)
+            TriggerMemberFocusZoom(member.unit)
             return
         end
     end
@@ -63,6 +73,7 @@ local function FocusMemberOnMap(member)
     if (curZone and curZone > 0) or (prevMapID and prevMapID > 0) then
         local cx, cy = GetPlayerMapPosition(member.unit)
         if cx and cy and (cx > 0 or cy > 0) then
+            TriggerMemberFocusZoom(member.unit)
             return
         end
     end
@@ -74,13 +85,14 @@ local function FocusMemberOnMap(member)
         local x, y = GetPlayerMapPosition(member.unit)
         if x and y and (x > 0 or y > 0) then
             ProcessMapClick(x, y)
+            TriggerMemberFocusZoom(member.unit)
             return
         end
     end
 
     -- 4. Not on any outdoor continent map (e.g. inside an instance) — restore exact previous map & floor
     if prevMapID and prevMapID > 0 and (not curZone or curZone == 0) then
-        SetMapByID(prevMapID)
+        SetMapByID(prevMapID - 1)
         if prevLevel and prevLevel > 0 then
             SetDungeonMapLevel(prevLevel)
         end

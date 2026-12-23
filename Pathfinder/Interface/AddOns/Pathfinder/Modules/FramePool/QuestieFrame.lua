@@ -168,13 +168,17 @@ function _Qframe:OnClick(button)
 
     if button == "RightButton" then
         if WorldMapFrame and WorldMapFrame:IsShown() and not IsModifierKeyDown() and not self.miniMapIcon then
-            local currentMapParent = WorldMapFrame:GetMapID()
-            if currentMapParent then
-                local mapInfo = C_Map.GetMapInfo(currentMapParent)
-                currentMapParent = mapInfo and mapInfo.parentMapID
+            if WorldMapZoomOutButton_OnClick then
+                WorldMapZoomOutButton_OnClick()
+            else
+                local currentMapParent = WorldMapFrame:GetMapID()
+                if currentMapParent then
+                    local mapInfo = C_Map.GetMapInfo(currentMapParent)
+                    currentMapParent = mapInfo and mapInfo.parentMapID
 
-                if currentMapParent and currentMapParent > 0 then
-                    WorldMapFrame:SetMapID(currentMapParent)
+                    if currentMapParent and currentMapParent > 0 then
+                        WorldMapFrame:SetMapID(currentMapParent)
+                    end
                 end
             end
         end

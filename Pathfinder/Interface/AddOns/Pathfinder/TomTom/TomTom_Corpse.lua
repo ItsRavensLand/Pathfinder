@@ -47,7 +47,7 @@ local function GetCorpseLocation()
 
 	-- Restore the map to its previous zoom/dungeon level without clobbering instance maps
 	if prevMapID and prevMapID > 0 and (not oz or oz == 0) then
-		SetMapByID(prevMapID)
+		SetMapByID(prevMapID - 1)
 		if prevLevel and prevLevel > 0 then
 			SetDungeonMapLevel(prevLevel)
 		end

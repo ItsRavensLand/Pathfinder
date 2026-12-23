@@ -41,11 +41,20 @@ local function PathfinderOnSlash(input)
             print("|cff00ff00[Pathfinder]|r Waypoint arrow settings are not ready yet.")
         end
         return
+    elseif cmd == "ore" or cmd == "mine" or cmd == "mining" or string.sub(cmd, 1, 4) == "ore " or string.sub(cmd, 1, 5) == "mine " then
+        local arg = string.match(input, "^%S+%s*(.*)$") or ""
+        if PathfinderOreVeins and PathfinderOreVeins.HandleSlash then
+            PathfinderOreVeins:HandleSlash(arg)
+        else
+            print("|cff00ff00[Pathfinder]|r Ore Veins module is not ready yet.")
+        end
+        return
     elseif cmd == "help" or cmd == "?" then
         print("|cff00ff00[Pathfinder]|r Commands:")
         print("  |cffffff00/pf|r or |cffffff00/pf quest|r - Open Quest settings")
         print("  |cffffff00/pf map|r - Open Leatrix Maps settings")
         print("  |cffffff00/pf arrow|r - Open TomTom arrow settings")
+        print("  |cffffff00/pf ore [all|wotlk|titanium|saronite|cobalt|minimap]|r - Toggle Ore Veins overlay")
         print("  |cffffff00/way [zone] x y [desc]|r - Set a waypoint")
         print("  |cffffff00/pf <questie cmd>|r - Forward to Questie (e.g. toggle, tracker, journey)")
         return

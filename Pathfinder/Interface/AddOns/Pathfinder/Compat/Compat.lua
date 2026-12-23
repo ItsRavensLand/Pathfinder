@@ -339,8 +339,14 @@ QuestieCompat.WorldMapFrame = {
         if not data or not data.mapID then return end
         local mapID = data.mapID
         local mapLevel = QuestieCompat.Round(mapID%1 * 10)
+        local areaID = math.floor(mapID)
 
-        SetMapByID(math.floor(mapID))
+        if areaID <= 0 then
+            SetMapZoom(areaID)
+        else
+            -- WotLK 3.3.5a: GetCurrentMapAreaID() is 1-based (WorldMapArea.ID + 1), SetMapByID() expects 0-based (areaID - 1)
+            SetMapByID(areaID - 1)
+        end
         if mapLevel > 0 then
             SetDungeonMapLevel(mapLevel)
         end

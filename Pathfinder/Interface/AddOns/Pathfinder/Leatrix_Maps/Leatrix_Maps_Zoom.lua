@@ -541,6 +541,8 @@
 		frameY = 0,
 		centerX = 0,
 		centerY = 0,
+		hold = 0,
+		speed = 18,
 	}
 
 	local smoothZoomDriver = CreateFrame("Frame")
@@ -549,6 +551,8 @@
 	local function CancelSmoothZoom()
 		smoothZoom.active = false
 		smoothZoom.targetScale = nil
+		smoothZoom.hold = 0
+		smoothZoom.speed = 18
 		smoothZoomDriver:Hide()
 	end
 
@@ -610,6 +614,12 @@
 			return
 		end
 
+		local dt = min(elapsed, 0.05)
+		if smoothZoom.hold and smoothZoom.hold > 0 then
+			smoothZoom.hold = smoothZoom.hold - dt
+			return
+		end
+
 		local curScale = WorldMapDetailFrame:GetScale()
 		local target = smoothZoom.targetScale
 		local diff = target - curScale
@@ -623,11 +633,46 @@
 		end
 
 		-- Exponential ease-out (frame-rate independent)
-		local t = 1 - math.exp(-18 * min(elapsed, 0.05))
+		local speed = smoothZoom.speed or 18
+		local t = 1 - math.exp(-speed * dt)
 		local nextScale = curScale + diff * t
 		ApplyZoomScaleFast(nextScale)
 		ApplyScrollForScale(WorldMapScrollFrame, nextScale, smoothZoom.frameX, smoothZoom.frameY, smoothZoom.centerX, smoothZoom.centerY)
 	end)
+
+	-- Instant max-zoom snap onto normalized (0..1, 0..1) map coords, then smooth slow ease-out to 1.0x
+	function LeaMapsZoom.SnapZoomAndEaseOut(normX, normY)
+		if not WorldMapFrame or not WorldMapFrame:IsShown() then return end
+		if not WorldMapScrollFrame or not WorldMapDetailFrame then return end
+		if not normX or not normY or (normX <= 0 and normY <= 0) then return end
+
+		local detailW = WorldMapDetailFrame:GetWidth()
+		local detailH = WorldMapDetailFrame:GetHeight()
+		local viewW = WorldMapScrollFrame:GetWidth()
+		local viewH = WorldMapScrollFrame:GetHeight()
+		if not detailW or detailW <= 0 or not viewW or viewW <= 0 then return end
+
+		local snapScale = max(MagnifyOptions.maxZoom or 2.5, 2.5)
+		local frameX = viewW * 0.5
+		local frameY = viewH * 0.5
+		local centerX = normX * detailW
+		local centerY = normY * detailH
+
+		-- 1. Instant flick/snap to max zoom centered on target
+		ApplyZoomScaleFast(snapScale)
+		ApplyScrollForScale(WorldMapScrollFrame, snapScale, frameX, frameY, centerX, centerY)
+
+		-- 2. Brief lock-on beat, then smooth slow ease-out back to 1.0x
+		smoothZoom.frameX = frameX
+		smoothZoom.frameY = frameY
+		smoothZoom.centerX = centerX
+		smoothZoom.centerY = centerY
+		smoothZoom.targetScale = LeaMapsZoom.MIN_ZOOM
+		smoothZoom.hold = 0.16
+		smoothZoom.speed = 3.0
+		smoothZoom.active = true
+		smoothZoomDriver:Show()
+	end
 
 	function LeaMapsZoom.WorldMapScrollFrame_OnMouseWheel()
 		-- Ctrl+scroll in mini mode: zoom the whole frame
@@ -664,6 +709,8 @@
 		smoothZoom.centerX = oldScrollH + frameX / curScale
 		smoothZoom.centerY = oldScrollV + frameY / curScale
 		smoothZoom.targetScale = newTarget
+		smoothZoom.hold = 0
+		smoothZoom.speed = 18
 		smoothZoom.active = true
 		smoothZoomDriver:Show()
 	end
