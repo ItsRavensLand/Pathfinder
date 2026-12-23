@@ -22,31 +22,42 @@ local PICKAXE_ICON    = "Interface\\Icons\\Trade_Mining"
 -- Mining nodes ordered from lowest to highest priority (higher priority icon wins on shared spawn points)
 local ORE_NODES = {
 	-- Classic
-	{ id = 1731,   name = "Copper Vein",              tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
-	{ id = 1732,   name = "Tin Vein",                 tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
-	{ id = 1733,   name = "Silver Vein",              tier = "classic", key = "silver",     skill = 75,  prio = 25, icon = "Interface\\Icons\\INV_Stone_16" },
-	{ id = 1735,   name = "Iron Deposit",             tier = "classic", key = "iron",       skill = 125, prio = 30, icon = "Interface\\Icons\\INV_Ore_Iron_01" },
-	{ id = 1734,   name = "Gold Vein",                tier = "classic", key = "gold",       skill = 155, prio = 35, icon = "Interface\\Icons\\INV_Ingot_03" },
-	{ id = 2040,   name = "Mithril Deposit",          tier = "classic", key = "mithril",    skill = 175, prio = 40, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
-	{ id = 123310, name = "Ooze Covered Mithril",     tier = "classic", key = "mithril",    skill = 175, prio = 41, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
-	{ id = 2047,   name = "Truesilver Deposit",       tier = "classic", key = "truesilver", skill = 230, prio = 45, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
-	{ id = 324,    name = "Small Thorium Vein",       tier = "classic", key = "thorium",    skill = 245, prio = 50, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
-	{ id = 175404, name = "Rich Thorium Vein",        tier = "classic", key = "thorium",    skill = 275, prio = 55, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 1731,   itemId = 2770,  name = "Copper Vein",              tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 1732,   itemId = 2771,  name = "Tin Vein",                 tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+	{ id = 1733,   itemId = 2775,  name = "Silver Vein",              tier = "classic", key = "silver",     skill = 75,  prio = 25, icon = "Interface\\Icons\\INV_Stone_16" },
+	{ id = 1735,   itemId = 2772,  name = "Iron Deposit",             tier = "classic", key = "iron",       skill = 125, prio = 30, icon = "Interface\\Icons\\INV_Ore_Iron_01" },
+	{ id = 1734,   itemId = 2776,  name = "Gold Vein",                tier = "classic", key = "gold",       skill = 155, prio = 35, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 2040,   itemId = 3858,  name = "Mithril Deposit",          tier = "classic", key = "mithril",    skill = 175, prio = 40, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+	{ id = 123310, itemId = 3858,  name = "Ooze Covered Mithril",     tier = "classic", key = "mithril",    skill = 175, prio = 41, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+	{ id = 2047,   itemId = 7911,  name = "Truesilver Deposit",       tier = "classic", key = "truesilver", skill = 230, prio = 45, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
+	{ id = 324,    itemId = 10620, name = "Small Thorium Vein",       tier = "classic", key = "thorium",    skill = 245, prio = 50, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 175404, itemId = 10620, name = "Rich Thorium Vein",        tier = "classic", key = "thorium",    skill = 275, prio = 55, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
 
 	-- TBC (Outland)
-	{ id = 181555, name = "Fel Iron Deposit",         tier = "tbc",     key = "feliron",    skill = 300, prio = 60, icon = "Interface\\Icons\\INV_Ore_FelIron" },
-	{ id = 181556, name = "Adamantite Deposit",       tier = "tbc",     key = "adamantite", skill = 325, prio = 65, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
-	{ id = 181569, name = "Rich Adamantite Deposit",  tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
-	{ id = 181570, name = "Rich Adamantite Deposit",  tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
-	{ id = 181557, name = "Khorium Vein",             tier = "tbc",     key = "khorium",    skill = 375, prio = 75, icon = "Interface\\Icons\\INV_Ore_Khorium" },
+	{ id = 181555, itemId = 23424, name = "Fel Iron Deposit",         tier = "tbc",     key = "feliron",    skill = 300, prio = 60, icon = "Interface\\Icons\\INV_Ore_FelIron" },
+	{ id = 181556, itemId = 23425, name = "Adamantite Deposit",       tier = "tbc",     key = "adamantite", skill = 325, prio = 65, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ id = 181569, itemId = 23425, name = "Rich Adamantite Deposit",  tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ id = 181570, itemId = 23425, name = "Rich Adamantite Deposit",  tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ id = 181557, itemId = 23426, name = "Khorium Vein",             tier = "tbc",     key = "khorium",    skill = 375, prio = 75, icon = "Interface\\Icons\\INV_Ore_Khorium" },
 
 	-- WotLK (Northrend)
-	{ id = 189978, name = "Cobalt Deposit",           tier = "wotlk",   key = "cobalt",     skill = 350, prio = 80, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
-	{ id = 189979, name = "Rich Cobalt Deposit",      tier = "wotlk",   key = "cobalt",     skill = 375, prio = 85, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
-	{ id = 189980, name = "Saronite Deposit",         tier = "wotlk",   key = "saronite",   skill = 400, prio = 90, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
-	{ id = 189981, name = "Rich Saronite Deposit",    tier = "wotlk",   key = "saronite",   skill = 425, prio = 95, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
-	{ id = 191133, name = "Titanium Vein",            tier = "wotlk",   key = "titanium",   skill = 450, prio = 100, icon = "Interface\\Icons\\INV_Ore_Titanium_01" },
+	{ id = 189978, itemId = 36909, name = "Cobalt Deposit",           tier = "wotlk",   key = "cobalt",     skill = 350, prio = 80, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
+	{ id = 189979, itemId = 36909, name = "Rich Cobalt Deposit",      tier = "wotlk",   key = "cobalt",     skill = 375, prio = 85, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
+	{ id = 189980, itemId = 36912, name = "Saronite Deposit",         tier = "wotlk",   key = "saronite",   skill = 400, prio = 90, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
+	{ id = 189981, itemId = 36912, name = "Rich Saronite Deposit",    tier = "wotlk",   key = "saronite",   skill = 425, prio = 95, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
+	{ id = 191133, itemId = 36910, name = "Titanium Vein",            tier = "wotlk",   key = "titanium",   skill = 450, prio = 100, icon = "Interface\\Icons\\INV_Ore_Platinum_01" },
 }
+
+local function ResolveOreIcon(def)
+	if def.resolvedIcon then return def.resolvedIcon end
+	local tex = def.itemId and GetItemIcon and GetItemIcon(def.itemId)
+	if tex and tex ~= "" then
+		def.resolvedIcon = tex
+		return tex
+	end
+	def.resolvedIcon = def.icon or PICKAXE_ICON
+	return def.resolvedIcon
+end
 
 local FILTER_CYCLE = { "all", "wotlk", "titanium", "saronite", "cobalt", "tbc", "classic" }
 local FILTER_LABELS = {
@@ -348,7 +359,7 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 		local pin = AcquirePin(false)
 		pin.cluster = cl
 		pin.uiMapID = uiMapID
-		pin.tex:SetTexture(cl.best.icon)
+		pin.tex:SetTexture(ResolveOreIcon(cl.best))
 		pin:SetSize(13, 13)
 		activeWorld[#activeWorld + 1] = pin
 		HBDPins:AddWorldMapIconMap(HBD_REF_WORLD, pin, uiMapID, cl.x / 100, cl.y / 100, 1)
@@ -393,7 +404,7 @@ function PathfinderOreVeins:RefreshMinimap(force)
 		local pin = AcquirePin(true)
 		pin.cluster = cl
 		pin.uiMapID = uiMapID
-		pin.tex:SetTexture(cl.best.icon)
+		pin.tex:SetTexture(ResolveOreIcon(cl.best))
 		pin:SetSize(11, 11)
 		activeMini[#activeMini + 1] = pin
 		HBDPins:AddMinimapIconMap(HBD_REF_MINIMAP, pin, uiMapID, cl.x / 100, cl.y / 100, false, false)
