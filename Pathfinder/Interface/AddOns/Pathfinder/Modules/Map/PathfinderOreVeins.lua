@@ -150,11 +150,20 @@ local zoneCountsByKey = {} -- [uiMapID] = { [key] = uniqueSpawnCount }
 
 local worldPool, activeWorld = {}, {}
 local miniPool,  activeMini  = {}, {}
-local lastWorldUiMapID = nil
-local lastMiniUiMapID  = nil
-local mapToggleBtn     = nil
-local oreMenuFrame     = nil
+local lastWorldUiMapID  = nil
+local lastWorldW        = 0
+local lastWorldH        = 0
+local lastMiniUiMapID   = nil
+local lastMiniPlayerX   = -1
+local lastMiniPlayerY   = -1
+local cachedMiniClusters = nil
+local mapToggleBtn      = nil
+local oreMenuFrame      = nil
 local lastWorldPinCount = 0
+local miniWatchdogAccum = 0
+
+local MINI_RADIUS_SQ    = 144  -- 12% of zone (~350+ yds, covers full minimap without feeding 400 pins to HBD)
+local MINI_MOVE_THRESH  = 4.0  -- Re-window minimap pins only after player moves > 2% of zone
 
 -- Settings Helper (Multi-Select Per-Ore Filter) ---------------------
 
@@ -419,10 +428,6 @@ local function AcquirePin(isMinimap)
 end
 
 local function ReleaseWorldPins()
-	local HBDPins = QuestieCompat and QuestieCompat.HBDPins
-	if HBDPins then
-		HBDPins:RemoveAllWorldMapIcons(HBD_REF_WORLD)
-	end
 	for i = #activeWorld, 1, -1 do
 		local pin = activeWorld[i]
 		activeWorld[i] = nil
@@ -433,6 +438,23 @@ local function ReleaseWorldPins()
 	end
 	lastWorldUiMapID = nil
 	lastWorldPinCount = 0
+end
+
+local function RepositionWorldPins()
+	if #activeWorld == 0 or not WorldMapButton then return end
+	local mapW = WorldMapButton:GetWidth() or 0
+	local mapH = WorldMapButton:GetHeight() or 0
+	if mapW <= 0 or mapH <= 0 then return end
+	if math.abs(mapW - lastWorldW) < 1 and math.abs(mapH - lastWorldH) < 1 then return end
+	lastWorldW, lastWorldH = mapW, mapH
+	for i = 1, #activeWorld do
+		local pin = activeWorld[i]
+		local cl = pin.cluster
+		if cl then
+			pin:ClearAllPoints()
+			pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", (cl.x / 100) * mapW, -(cl.y / 100) * mapH)
+		end
+	end
 end
 
 local function ReleaseMinimapPins()
@@ -448,7 +470,8 @@ local function ReleaseMinimapPins()
 		pin:Hide()
 		miniPool[#miniPool + 1] = pin
 	end
-	lastMiniUiMapID = nil
+	lastMiniPlayerX = -1
+	lastMiniPlayerY = -1
 end
 
 -- Rendering ---------------------------------------------------------
@@ -456,9 +479,11 @@ end
 function PathfinderOreVeins:RefreshWorldMap(force)
 	local cfg = GetConfig()
 	if not cfg or not cfg.enabled then
-		ReleaseWorldPins()
-		self:UpdateMapButton()
-		self:RefreshOreMenu()
+		if lastWorldUiMapID ~= nil or #activeWorld > 0 then
+			ReleaseWorldPins()
+			self:UpdateMapButton()
+			self:RefreshOreMenu()
+		end
 		return
 	end
 	if not WorldMapFrame or not WorldMapFrame:IsShown() then
@@ -468,12 +493,15 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 
 	local uiMapID = QuestieCompat and QuestieCompat.GetCurrentUiMapID and QuestieCompat.GetCurrentUiMapID()
 	if not uiMapID or uiMapID <= 0 then
-		ReleaseWorldPins()
-		self:UpdateMapButton()
-		self:RefreshOreMenu()
+		if lastWorldUiMapID ~= nil then
+			ReleaseWorldPins()
+			self:UpdateMapButton()
+			self:RefreshOreMenu()
+		end
 		return
 	end
 	if not force and lastWorldUiMapID == uiMapID then
+		RepositionWorldPins()
 		return
 	end
 
@@ -487,29 +515,30 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 		return
 	end
 
-	local HBDPins = QuestieCompat and QuestieCompat.HBDPins
-	if not HBDPins then return end
-
 	local mapW = WorldMapButton and WorldMapButton:GetWidth() or 0
 	local mapH = WorldMapButton and WorldMapButton:GetHeight() or 0
+	if mapW <= 0 or mapH <= 0 then
+		self:UpdateMapButton()
+		self:RefreshOreMenu()
+		return
+	end
+	lastWorldW, lastWorldH = mapW, mapH
 
+	local pinLvl = (WorldMapButton:GetFrameLevel() or 5) + 5
 	for i = 1, #clusters do
 		local cl = clusters[i]
 		local pin = AcquirePin(false)
 		pin.cluster = cl
 		pin.uiMapID = uiMapID
 		pin.tex:SetTexture(ResolveOreIcon(cl.best))
+		pin:SetParent(WorldMapButton)
+		pin:SetFrameLevel(pinLvl)
 		pin:SetSize(13, 13)
+		pin:ClearAllPoints()
+		pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", (cl.x / 100) * mapW, -(cl.y / 100) * mapH)
+		pin:SetScale(1)
+		pin:Show()
 		activeWorld[#activeWorld + 1] = pin
-		HBDPins:AddWorldMapIconMap(HBD_REF_WORLD, pin, uiMapID, cl.x / 100, cl.y / 100, HBD_SHOW_CURRENT)
-		-- Ensure exact placement even if HBD's cached worldmapWidth hasn't refreshed after map open/resize
-		if mapW > 0 and mapH > 0 then
-			pin:SetParent(WorldMapButton)
-			pin:ClearAllPoints()
-			pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", (cl.x / 100) * mapW, -(cl.y / 100) * mapH)
-			pin:SetScale(1)
-			pin:Show()
-		end
 	end
 	lastWorldPinCount = #clusters
 	self:UpdateMapButton()
@@ -520,41 +549,65 @@ function PathfinderOreVeins:RefreshMinimap(force)
 	local cfg = GetConfig()
 	if not cfg or not cfg.enabled or not cfg.minimap or IsInInstance() then
 		ReleaseMinimapPins()
+		lastMiniUiMapID = nil
+		cachedMiniClusters = nil
 		return
 	end
 	if not EnsureIndexBuilt() then return end
 
-	local uiMapID = nil
+	local uiMapID, px, py = nil, nil, nil
 	if QuestieCompat and QuestieCompat.GetCurrentPlayerPosition then
-		local m = QuestieCompat.GetCurrentPlayerPosition()
-		uiMapID = m
+		uiMapID, px, py = QuestieCompat.GetCurrentPlayerPosition()
 	end
 	if not uiMapID or uiMapID <= 0 then
 		ReleaseMinimapPins()
+		lastMiniUiMapID = nil
+		cachedMiniClusters = nil
 		return
 	end
-	if not force and lastMiniUiMapID == uiMapID then
-		return
+
+	-- Normalize player coords to 0..100 to match cluster coordinates
+	local px100 = (px and px <= 1) and (px * 100) or (px or 50)
+	local py100 = (py and py <= 1) and (py * 100) or (py or 50)
+
+	if force or lastMiniUiMapID ~= uiMapID or not cachedMiniClusters then
+		lastMiniUiMapID = uiMapID
+		cachedMiniClusters = BuildFilteredZoneClusters(uiMapID, cfg)
+		force = true
+	end
+
+	if not force and lastMiniPlayerX >= 0 then
+		local dx = px100 - lastMiniPlayerX
+		local dy = py100 - lastMiniPlayerY
+		if (dx * dx + dy * dy) < MINI_MOVE_THRESH then
+			return
+		end
 	end
 
 	ReleaseMinimapPins()
-	lastMiniUiMapID = uiMapID
+	lastMiniPlayerX = px100
+	lastMiniPlayerY = py100
 
-	local clusters = BuildFilteredZoneClusters(uiMapID, cfg)
+	local clusters = cachedMiniClusters
 	if not clusters or #clusters == 0 then return end
 
 	local HBDPins = QuestieCompat and QuestieCompat.HBDPins
 	if not HBDPins then return end
 
+	-- Spatial filter: only hand nearby nodes (~15-35 pins) to HBD instead of all 400 zone nodes!
 	for i = 1, #clusters do
 		local cl = clusters[i]
-		local pin = AcquirePin(true)
-		pin.cluster = cl
-		pin.uiMapID = uiMapID
-		pin.tex:SetTexture(ResolveOreIcon(cl.best))
-		pin:SetSize(11, 11)
-		activeMini[#activeMini + 1] = pin
-		HBDPins:AddMinimapIconMap(HBD_REF_MINIMAP, pin, uiMapID, cl.x / 100, cl.y / 100, false, false)
+		local dx = cl.x - px100
+		local dy = cl.y - py100
+		if (dx * dx + dy * dy) <= MINI_RADIUS_SQ then
+			local pin = AcquirePin(true)
+			pin.cluster = cl
+			pin.uiMapID = uiMapID
+			pin.tex:SetTexture(ResolveOreIcon(cl.best))
+			pin:SetSize(11, 11)
+			activeMini[#activeMini + 1] = pin
+			HBDPins:AddMinimapIconMap(HBD_REF_MINIMAP, pin, uiMapID, cl.x / 100, cl.y / 100, false, false)
+		end
 	end
 end
 
@@ -1059,30 +1112,44 @@ evFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 evFrame:RegisterEvent("WORLD_MAP_UPDATE")
 
 local initPoll = 0
+local function OnPeriodicUpdate(f, elapsed)
+	if not (Questie and Questie.started) then
+		initPoll = initPoll + elapsed
+		if initPoll < 0.5 then return end
+		initPoll = 0
+		return
+	end
+	if initPoll ~= -1 then
+		initPoll = -1
+		CreateMapToggleButton()
+		PathfinderOreVeins:RefreshAll(true)
+		return
+	end
+	-- Lazy 2-second spatial minimap window update (only when Ore Veins + Minimap are ON outdoors)
+	miniWatchdogAccum = miniWatchdogAccum + elapsed
+	if miniWatchdogAccum < 2.0 then return end
+	miniWatchdogAccum = 0
+	local cfg = GetConfig()
+	if cfg and cfg.enabled and cfg.minimap and not IsInInstance() then
+		PathfinderOreVeins:RefreshMinimap(false)
+	end
+end
+
 evFrame:SetScript("OnEvent", function(self, event)
 	if event == "WORLD_MAP_UPDATE" then
 		if WorldMapFrame and WorldMapFrame:IsShown() then
 			CreateMapToggleButton()
 			PathfinderOreVeins:RefreshWorldMap(false)
-			PathfinderOreVeins:RefreshOreMenu()
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
 		CreateMapToggleButton()
 		if Questie and Questie.started then
+			initPoll = -1
 			PathfinderOreVeins:RefreshAll(true)
 		else
 			initPoll = 0
-			self:SetScript("OnUpdate", function(f, elapsed)
-				initPoll = initPoll + elapsed
-				if initPoll < 0.5 then return end
-				initPoll = 0
-				if Questie and Questie.started then
-					f:SetScript("OnUpdate", nil)
-					CreateMapToggleButton()
-					PathfinderOreVeins:RefreshAll(true)
-				end
-			end)
 		end
+		self:SetScript("OnUpdate", OnPeriodicUpdate)
 	end
 end)
 
@@ -1090,7 +1157,8 @@ if WorldMapFrame then
 	WorldMapFrame:HookScript("OnShow", function()
 		CreateMapToggleButton()
 		PositionMapToggleButton()
-		PathfinderOreVeins:RefreshWorldMap(true)
+		PathfinderOreVeins:RefreshWorldMap(false)
+		PathfinderOreVeins:RefreshOreMenu()
 	end)
 	WorldMapFrame:HookScript("OnHide", function()
 		if oreMenuFrame then
@@ -1103,7 +1171,7 @@ if WorldMapButton then
 	WorldMapButton:HookScript("OnSizeChanged", function()
 		if WorldMapFrame and WorldMapFrame:IsShown() then
 			PositionMapToggleButton()
-			PathfinderOreVeins:RefreshWorldMap(true)
+			RepositionWorldPins()
 		end
 	end)
 end
