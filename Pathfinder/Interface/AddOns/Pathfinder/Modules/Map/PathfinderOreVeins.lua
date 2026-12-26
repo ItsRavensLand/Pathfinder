@@ -758,8 +758,10 @@ local function CreateOreMenu()
 		{ label = "Classic", mode = "classic", w = 52 },
 	}
 	local prevBtn = nil
+	f.presetBtns = {}
 	for _, p in ipairs(presets) do
 		local pb = CreateSmallBtn(f, p.w, 19, p.label)
+		tinsert(f.presetBtns, pb)
 		if not prevBtn then
 			pb:SetPoint("TOPLEFT", 8, -53)
 		else
@@ -868,8 +870,37 @@ local function CreateOreMenu()
 	hint:SetText("|cff71717aLeft: Toggle  •  Right: Solo ore|r")
 
 	f:Hide()
+	f.allChildBtns = {}
+	tinsert(f.allChildBtns, closeBtn)
+	tinsert(f.allChildBtns, btnMaster)
+	tinsert(f.allChildBtns, btnMini)
+	tinsert(f.allChildBtns, btnZoneOnly)
+	f.presetBtns = f.presetBtns or {}
 	oreMenuFrame = f
 	return f
+end
+
+local function SyncOreMenuLevels()
+	if not oreMenuFrame then return end
+	local base = oreMenuFrame:GetFrameLevel() or 120
+	if oreMenuFrame.gridHost then
+		oreMenuFrame.gridHost:SetFrameLevel(base + 1)
+	end
+	if oreMenuFrame.allChildBtns then
+		for i = 1, #oreMenuFrame.allChildBtns do
+			oreMenuFrame.allChildBtns[i]:SetFrameLevel(base + 2)
+		end
+	end
+	if oreMenuFrame.presetBtns then
+		for i = 1, #oreMenuFrame.presetBtns do
+			oreMenuFrame.presetBtns[i]:SetFrameLevel(base + 2)
+		end
+	end
+	if oreMenuFrame.oreRows then
+		for i = 1, #oreMenuFrame.oreRows do
+			oreMenuFrame.oreRows[i]:SetFrameLevel(base + 3)
+		end
+	end
 end
 
 local function PositionMapToggleButton()
@@ -886,6 +917,7 @@ local function PositionMapToggleButton()
 		oreMenuFrame:SetPoint("BOTTOMRIGHT", mapToggleBtn, "TOPRIGHT", 0, 4)
 		oreMenuFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 		oreMenuFrame:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
+		SyncOreMenuLevels()
 	end
 end
 
