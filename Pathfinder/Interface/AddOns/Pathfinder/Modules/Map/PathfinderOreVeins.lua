@@ -1,9 +1,9 @@
 ----------------------------------------------------------------------
 -- Pathfinder Ore Veins (GatherMate-style Mining Node Overlay)
--- Zero extra DB memory: reads all Classic/TBC/WotLK mining nodes
--- directly from Pathfinder's existing QuestieDB object spawn tables.
--- Renders ONLY the active World Map zone and current Minimap zone
--- using pooled frames (zero frame leaks, zero combat taint).
+-- Zero extra DB memory: reads all 46 Classic/TBC/WotLK mining node IDs
+-- (21,600+ spawns) directly from Pathfinder's existing QuestieDB.
+-- Includes a WorldMap-only Mini Ore Filter Menu with per-ore toggles,
+-- expansion presets, live zone counts, and 1-click TomTom waypoints.
 ----------------------------------------------------------------------
 
 local QuestieDB = QuestieLoader:ImportModule("QuestieDB")
@@ -12,40 +12,124 @@ local ZoneDB    = QuestieLoader:ImportModule("ZoneDB")
 local PathfinderOreVeins = {}
 _G.PathfinderOreVeins = PathfinderOreVeins
 
-local floor, format, lower = math.floor, string.format, string.lower
-local tinsert, tremove, tconcat = table.insert, table.remove, table.concat
+local floor, max, min = math.floor, math.max, math.min
+local format, lower = string.format, string.lower
+local tinsert, tremove = table.insert, table.remove
 
 local HBD_REF_WORLD   = "PathfinderOreWorld"
 local HBD_REF_MINIMAP = "PathfinderOreMinimap"
+local HBD_SHOW_CURRENT = -1
 local PICKAXE_ICON    = "Interface\\Icons\\Trade_Mining"
+local FONT_PATH       = "Fonts\\FRIZQT__.TTF"
 
--- Mining nodes ordered from lowest to highest priority (higher priority icon wins on shared spawn points)
+local BACKDROP_SOLID = {
+	bgFile   = "Interface\\Buttons\\WHITE8X8",
+	edgeFile = "Interface\\Buttons\\WHITE8X8",
+	tile     = false,
+	edgeSize = 1,
+	insets   = { left = 0, right = 0, top = 0, bottom = 0 },
+}
+
+-- Canonical ore categories for the WorldMap Mini Filter Menu (ordered WotLK -> TBC -> Classic)
+local ORE_CATEGORIES = {
+	-- WotLK (Northrend)
+	{ key = "titanium",   label = "Titanium",    tier = "wotlk",   skill = 450, itemId = 36910, icon = "Interface\\Icons\\INV_Ore_Platinum_01" },
+	{ key = "saronite",   label = "Saronite",    tier = "wotlk",   skill = 400, itemId = 36912, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
+	{ key = "cobalt",     label = "Cobalt",      tier = "wotlk",   skill = 350, itemId = 36909, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
+	-- TBC (Outland)
+	{ key = "khorium",    label = "Khorium",     tier = "tbc",     skill = 375, itemId = 23426, icon = "Interface\\Icons\\INV_Ore_Khorium" },
+	{ key = "adamantite", label = "Adamantite",  tier = "tbc",     skill = 325, itemId = 23425, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ key = "feliron",    label = "Fel Iron",    tier = "tbc",     skill = 300, itemId = 23424, icon = "Interface\\Icons\\INV_Ore_FelIron" },
+	{ key = "nethercite", label = "Nethercite",  tier = "tbc",     skill = 350, itemId = 32464, icon = "Interface\\Icons\\INV_Ore_Nethercite" },
+	-- Classic (Azeroth)
+	{ key = "thorium",    label = "Thorium",     tier = "classic", skill = 245, itemId = 10620, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ key = "darkiron",   label = "Dark Iron",   tier = "classic", skill = 230, itemId = 11370, icon = "Interface\\Icons\\INV_Ore_Mithril_01" },
+	{ key = "truesilver", label = "Truesilver",  tier = "classic", skill = 230, itemId = 7911,  icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
+	{ key = "mithril",    label = "Mithril",     tier = "classic", skill = 175, itemId = 3858,  icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+	{ key = "gold",       label = "Gold",        tier = "classic", skill = 155, itemId = 2776,  icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ key = "iron",       label = "Iron",        tier = "classic", skill = 125, itemId = 2772,  icon = "Interface\\Icons\\INV_Ore_Iron_01" },
+	{ key = "silver",     label = "Silver",      tier = "classic", skill = 75,  itemId = 2775,  icon = "Interface\\Icons\\INV_Stone_16" },
+	{ key = "tin",        label = "Tin",         tier = "classic", skill = 65,  itemId = 2771,  icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+	{ key = "copper",     label = "Copper",      tier = "classic", skill = 1,   itemId = 2770,  icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ key = "special",    label = "Quest/Spec.", tier = "classic", skill = 65,  itemId = 3340,  icon = "Interface\\Icons\\INV_Ore_Iron_01" },
+}
+
+local CAT_BY_KEY = {}
+for _, cat in ipairs(ORE_CATEGORIES) do
+	CAT_BY_KEY[cat.key] = cat
+end
+
+-- Complete WotLK 3.3.5a mining object ID table (all 46 object IDs incl. zone-specific & Ooze-covered variants)
 local ORE_NODES = {
-	-- Classic
-	{ id = 1731,   itemId = 2770,  name = "Copper Vein",              tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
-	{ id = 1732,   itemId = 2771,  name = "Tin Vein",                 tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
-	{ id = 1733,   itemId = 2775,  name = "Silver Vein",              tier = "classic", key = "silver",     skill = 75,  prio = 25, icon = "Interface\\Icons\\INV_Stone_16" },
-	{ id = 1735,   itemId = 2772,  name = "Iron Deposit",             tier = "classic", key = "iron",       skill = 125, prio = 30, icon = "Interface\\Icons\\INV_Ore_Iron_01" },
-	{ id = 1734,   itemId = 2776,  name = "Gold Vein",                tier = "classic", key = "gold",       skill = 155, prio = 35, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
-	{ id = 2040,   itemId = 3858,  name = "Mithril Deposit",          tier = "classic", key = "mithril",    skill = 175, prio = 40, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
-	{ id = 123310, itemId = 3858,  name = "Ooze Covered Mithril",     tier = "classic", key = "mithril",    skill = 175, prio = 41, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
-	{ id = 2047,   itemId = 7911,  name = "Truesilver Deposit",       tier = "classic", key = "truesilver", skill = 230, prio = 45, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
-	{ id = 324,    itemId = 10620, name = "Small Thorium Vein",       tier = "classic", key = "thorium",    skill = 245, prio = 50, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
-	{ id = 175404, itemId = 10620, name = "Rich Thorium Vein",        tier = "classic", key = "thorium",    skill = 275, prio = 55, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	-- Copper Veins (1731 + zone-specific Barrens 3763, Redridge 2055, Ghostlands 181248, 103713)
+	{ id = 1731,   itemId = 2770,  name = "Copper Vein",                     tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 3763,   itemId = 2770,  name = "Copper Vein",                     tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 2055,   itemId = 2770,  name = "Copper Vein",                     tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 181248, itemId = 2770,  name = "Copper Vein",                     tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 103713, itemId = 2770,  name = "Copper Vein",                     tier = "classic", key = "copper",     skill = 1,   prio = 10, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+
+	-- Tin Veins (1732 + Barrens 3764, Redridge 2054, Ghostlands 181249, 103711)
+	{ id = 1732,   itemId = 2771,  name = "Tin Vein",                        tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+	{ id = 3764,   itemId = 2771,  name = "Tin Vein",                        tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+	{ id = 2054,   itemId = 2771,  name = "Tin Vein",                        tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+	{ id = 103711, itemId = 2771,  name = "Tin Vein",                        tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+	{ id = 181249, itemId = 2771,  name = "Tin Vein",                        tier = "classic", key = "tin",        skill = 65,  prio = 20, icon = "Interface\\Icons\\INV_Ore_Tin_01" },
+
+	-- Silver Veins (1733 + 105569 + Ooze Covered 73940)
+	{ id = 1733,   itemId = 2775,  name = "Silver Vein",                     tier = "classic", key = "silver",     skill = 75,  prio = 25, icon = "Interface\\Icons\\INV_Stone_16" },
+	{ id = 105569, itemId = 2775,  name = "Silver Vein",                     tier = "classic", key = "silver",     skill = 75,  prio = 25, icon = "Interface\\Icons\\INV_Stone_16" },
+	{ id = 73940,  itemId = 2775,  name = "Ooze Covered Silver Vein",        tier = "classic", key = "silver",     skill = 75,  prio = 26, icon = "Interface\\Icons\\INV_Stone_16" },
+
+	-- Iron Deposits
+	{ id = 1735,   itemId = 2772,  name = "Iron Deposit",                    tier = "classic", key = "iron",       skill = 125, prio = 30, icon = "Interface\\Icons\\INV_Ore_Iron_01" },
+
+	-- Gold Veins (1734 + Ooze Covered 73941 + 150080)
+	{ id = 1734,   itemId = 2776,  name = "Gold Vein",                       tier = "classic", key = "gold",       skill = 155, prio = 35, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 73941,  itemId = 2776,  name = "Ooze Covered Gold Vein",          tier = "classic", key = "gold",       skill = 155, prio = 36, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+	{ id = 150080, itemId = 2776,  name = "Gold Vein",                       tier = "classic", key = "gold",       skill = 155, prio = 35, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+
+	-- Mithril Deposits (2040 + Ooze Covered 123310 + 176645 + 150079)
+	{ id = 2040,   itemId = 3858,  name = "Mithril Deposit",                 tier = "classic", key = "mithril",    skill = 175, prio = 40, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+	{ id = 123310, itemId = 3858,  name = "Ooze Covered Mithril Deposit",    tier = "classic", key = "mithril",    skill = 175, prio = 41, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+	{ id = 176645, itemId = 3858,  name = "Mithril Deposit",                 tier = "classic", key = "mithril",    skill = 175, prio = 40, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+	{ id = 150079, itemId = 3858,  name = "Mithril Deposit",                 tier = "classic", key = "mithril",    skill = 175, prio = 40, icon = "Interface\\Icons\\INV_Ore_Mithril_02" },
+
+	-- Truesilver Deposits (2047 + Ooze Covered 123309 + 181108 + 150081)
+	{ id = 2047,   itemId = 7911,  name = "Truesilver Deposit",              tier = "classic", key = "truesilver", skill = 230, prio = 45, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
+	{ id = 123309, itemId = 7911,  name = "Ooze Covered Truesilver Deposit", tier = "classic", key = "truesilver", skill = 230, prio = 46, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
+	{ id = 181108, itemId = 7911,  name = "Truesilver Deposit",              tier = "classic", key = "truesilver", skill = 230, prio = 45, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
+	{ id = 150081, itemId = 7911,  name = "Truesilver Deposit",              tier = "classic", key = "truesilver", skill = 230, prio = 45, icon = "Interface\\Icons\\INV_Ore_TrueSilver_01" },
+
+	-- Dark Iron Deposit (Searing Gorge / Burning Steppes / Badlands)
+	{ id = 165658, itemId = 11370, name = "Dark Iron Deposit",               tier = "classic", key = "darkiron",   skill = 230, prio = 48, icon = "Interface\\Icons\\INV_Ore_Mithril_01" },
+
+	-- Thorium Veins (Small 324 + Felwood 176643 + 150082 + Ooze 123848 + Rich 175404 + Silithus Ooze Rich 177388)
+	{ id = 324,    itemId = 10620, name = "Small Thorium Vein",              tier = "classic", key = "thorium",    skill = 245, prio = 50, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 176643, itemId = 10620, name = "Small Thorium Vein",              tier = "classic", key = "thorium",    skill = 245, prio = 50, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 150082, itemId = 10620, name = "Small Thorium Vein",              tier = "classic", key = "thorium",    skill = 245, prio = 50, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 123848, itemId = 10620, name = "Ooze Covered Thorium Vein",       tier = "classic", key = "thorium",    skill = 245, prio = 51, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 175404, itemId = 10620, name = "Rich Thorium Vein",               tier = "classic", key = "thorium",    skill = 275, prio = 55, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+	{ id = 177388, itemId = 10620, name = "Ooze Covered Rich Thorium Vein",  tier = "classic", key = "thorium",    skill = 275, prio = 56, icon = "Interface\\Icons\\INV_Ore_Thorium_02" },
+
+	-- Special Classic Veins (Incendicite / Lesser Bloodstone)
+	{ id = 1610,   itemId = 3340,  name = "Incendicite Mineral Vein",        tier = "classic", key = "special",    skill = 65,  prio = 15, icon = "Interface\\Icons\\INV_Ore_Iron_01" },
+	{ id = 1667,   itemId = 3340,  name = "Incendicite Mineral Vein",        tier = "classic", key = "special",    skill = 65,  prio = 15, icon = "Interface\\Icons\\INV_Ore_Iron_01" },
+	{ id = 2653,   itemId = 4278,  name = "Lesser Bloodstone Deposit",       tier = "classic", key = "special",    skill = 75,  prio = 16, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
 
 	-- TBC (Outland)
-	{ id = 181555, itemId = 23424, name = "Fel Iron Deposit",         tier = "tbc",     key = "feliron",    skill = 300, prio = 60, icon = "Interface\\Icons\\INV_Ore_FelIron" },
-	{ id = 181556, itemId = 23425, name = "Adamantite Deposit",       tier = "tbc",     key = "adamantite", skill = 325, prio = 65, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
-	{ id = 181569, itemId = 23425, name = "Rich Adamantite Deposit",  tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
-	{ id = 181570, itemId = 23425, name = "Rich Adamantite Deposit",  tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
-	{ id = 181557, itemId = 23426, name = "Khorium Vein",             tier = "tbc",     key = "khorium",    skill = 375, prio = 75, icon = "Interface\\Icons\\INV_Ore_Khorium" },
+	{ id = 181555, itemId = 23424, name = "Fel Iron Deposit",                tier = "tbc",     key = "feliron",    skill = 300, prio = 60, icon = "Interface\\Icons\\INV_Ore_FelIron" },
+	{ id = 181556, itemId = 23425, name = "Adamantite Deposit",              tier = "tbc",     key = "adamantite", skill = 325, prio = 65, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ id = 181569, itemId = 23425, name = "Rich Adamantite Deposit",         tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ id = 181570, itemId = 23425, name = "Rich Adamantite Deposit",         tier = "tbc",     key = "adamantite", skill = 350, prio = 70, icon = "Interface\\Icons\\INV_Ore_Adamantium" },
+	{ id = 181557, itemId = 23426, name = "Khorium Vein",                    tier = "tbc",     key = "khorium",    skill = 375, prio = 75, icon = "Interface\\Icons\\INV_Ore_Khorium" },
+	{ id = 185877, itemId = 32464, name = "Nethercite Deposit",              tier = "tbc",     key = "nethercite", skill = 350, prio = 72, icon = "Interface\\Icons\\INV_Ore_Nethercite" },
 
 	-- WotLK (Northrend)
-	{ id = 189978, itemId = 36909, name = "Cobalt Deposit",           tier = "wotlk",   key = "cobalt",     skill = 350, prio = 80, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
-	{ id = 189979, itemId = 36909, name = "Rich Cobalt Deposit",      tier = "wotlk",   key = "cobalt",     skill = 375, prio = 85, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
-	{ id = 189980, itemId = 36912, name = "Saronite Deposit",         tier = "wotlk",   key = "saronite",   skill = 400, prio = 90, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
-	{ id = 189981, itemId = 36912, name = "Rich Saronite Deposit",    tier = "wotlk",   key = "saronite",   skill = 425, prio = 95, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
-	{ id = 191133, itemId = 36910, name = "Titanium Vein",            tier = "wotlk",   key = "titanium",   skill = 450, prio = 100, icon = "Interface\\Icons\\INV_Ore_Platinum_01" },
+	{ id = 189978, itemId = 36909, name = "Cobalt Deposit",                  tier = "wotlk",   key = "cobalt",     skill = 350, prio = 80, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
+	{ id = 189979, itemId = 36909, name = "Rich Cobalt Deposit",             tier = "wotlk",   key = "cobalt",     skill = 375, prio = 85, icon = "Interface\\Icons\\INV_Ore_Cobalt" },
+	{ id = 189980, itemId = 36912, name = "Saronite Deposit",                tier = "wotlk",   key = "saronite",   skill = 400, prio = 90, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
+	{ id = 189981, itemId = 36912, name = "Rich Saronite Deposit",           tier = "wotlk",   key = "saronite",   skill = 425, prio = 95, icon = "Interface\\Icons\\INV_Ore_Saronite_01" },
+	{ id = 191133, itemId = 36910, name = "Titanium Vein",                   tier = "wotlk",   key = "titanium",   skill = 450, prio = 100, icon = "Interface\\Icons\\INV_Ore_Platinum_01" },
 }
 
 local function ResolveOreIcon(def)
@@ -59,40 +143,32 @@ local function ResolveOreIcon(def)
 	return def.resolvedIcon
 end
 
-local FILTER_CYCLE = { "all", "wotlk", "titanium", "saronite", "cobalt", "tbc", "classic" }
-local FILTER_LABELS = {
-	all        = "All Ores",
-	wotlk      = "WotLK (Cobalt/Saronite/Titanium)",
-	tbc        = "TBC (Fel Iron/Adamantite/Khorium)",
-	classic    = "Classic (Copper - Thorium)",
-	titanium   = "Titanium Only",
-	saronite   = "Saronite Only",
-	cobalt     = "Cobalt Only",
-	khorium    = "Khorium Only",
-	adamantite = "Adamantite Only",
-	feliron    = "Fel Iron Only",
-	thorium    = "Thorium Only",
-	mithril    = "Mithril Only",
-	truesilver = "Truesilver Only",
-	gold       = "Gold Only",
-	iron       = "Iron Only",
-	silver     = "Silver Only",
-	tin        = "Tin Only",
-	copper     = "Copper Only",
-}
-
--- Cached index: zoneNodesByUiMap[uiMapID] = list of { x, y, nodes = { oreDef, ... } }
--- Built lazily only the first time Ore Veins are enabled.
+-- Cached index built lazily on first enable / menu open (0 extra DB memory)
 local indexBuilt = false
 local zoneRawSpawns = {} -- [uiMapID] = { { x = 0..100, y = 0..100, def = oreDef }, ... }
+local zoneCountsByKey = {} -- [uiMapID] = { [key] = uniqueSpawnCount }
 
 local worldPool, activeWorld = {}, {}
 local miniPool,  activeMini  = {}, {}
 local lastWorldUiMapID = nil
 local lastMiniUiMapID  = nil
 local mapToggleBtn     = nil
+local oreMenuFrame     = nil
+local lastWorldPinCount = 0
 
--- Settings Helper ---------------------------------------------------
+-- Settings Helper (Multi-Select Per-Ore Filter) ---------------------
+
+local function ApplyLegacyFilterToSelected(selected, filter)
+	for _, cat in ipairs(ORE_CATEGORIES) do
+		if not filter or filter == "all" then
+			selected[cat.key] = true
+		elseif filter == cat.tier or filter == cat.key then
+			selected[cat.key] = true
+		else
+			selected[cat.key] = false
+		end
+	end
+end
 
 local function GetConfig()
 	if not (Questie and Questie.db and Questie.db.profile) then
@@ -103,19 +179,53 @@ local function GetConfig()
 		cfg = {
 			enabled = false,
 			minimap = true,
-			filter  = "all",
+			zoneOnlyMenu = false,
+			selected = {},
 		}
+		ApplyLegacyFilterToSelected(cfg.selected, "all")
 		Questie.db.profile.pfOreVeins = cfg
 	end
 	if cfg.minimap == nil then cfg.minimap = true end
-	if not cfg.filter or cfg.filter == "" then cfg.filter = "all" end
+	if cfg.zoneOnlyMenu == nil then cfg.zoneOnlyMenu = false end
+	if type(cfg.selected) ~= "table" then
+		cfg.selected = {}
+		ApplyLegacyFilterToSelected(cfg.selected, cfg.filter or "all")
+	else
+		-- Ensure newly added ore keys default to true if all existing were true
+		local allTrue = true
+		for _, cat in ipairs(ORE_CATEGORIES) do
+			if cfg.selected[cat.key] == false then
+				allTrue = false
+				break
+			end
+		end
+		for _, cat in ipairs(ORE_CATEGORIES) do
+			if cfg.selected[cat.key] == nil then
+				cfg.selected[cat.key] = allTrue
+			end
+		end
+	end
 	return cfg
 end
 
-local function NodeMatchesFilter(def, filter)
-	if not filter or filter == "all" then return true end
-	if def.tier == filter or def.key == filter then return true end
-	return false
+local function NodeMatchesConfig(def, cfg)
+	if not cfg or not cfg.selected then return true end
+	return cfg.selected[def.key] == true
+end
+
+local function GetActiveFilterSummary(cfg)
+	if not cfg or not cfg.selected then return "All Ores" end
+	local count, total, lastLabel = 0, #ORE_CATEGORIES, ""
+	for _, cat in ipairs(ORE_CATEGORIES) do
+		if cfg.selected[cat.key] then
+			count = count + 1
+			lastLabel = cat.label
+		end
+	end
+	if count == 0 then return "None" end
+	if count == total then return "All Ores" end
+	if count == 1 then return lastLabel .. " Only" end
+	return format("%d Ores Selected", count)
 end
 
 -- Lazy Spawn Index Builder (0 extra DB memory) ----------------------
@@ -151,12 +261,30 @@ local function EnsureIndexBuilt()
 		end
 	end
 
+	-- Precompute unique coordinate counts per ore key per zone for the Mini Menu
+	for uiMapID, raw in pairs(zoneRawSpawns) do
+		local seen = {}
+		local counts = {}
+		for i = 1, #raw do
+			local e = raw[i]
+			local k = e.def.key
+			local gx = floor(e.x * 10 + 0.5)
+			local gy = floor(e.y * 10 + 0.5)
+			local ck = k .. ":" .. (gx * 2000 + gy)
+			if not seen[ck] then
+				seen[ck] = true
+				counts[k] = (counts[k] or 0) + 1
+			end
+		end
+		zoneCountsByKey[uiMapID] = counts
+	end
+
 	indexBuilt = true
 	return true
 end
 
--- Merge overlapping spawns in a single zone for the active filter
-local function BuildFilteredZoneClusters(uiMapID, filter)
+-- Merge ONLY identical/exact shared spawn coordinates (0.1% grid) so nearby distinct veins never disappear
+local function BuildFilteredZoneClusters(uiMapID, cfg)
 	local raw = zoneRawSpawns[uiMapID]
 	if not raw or #raw == 0 then return nil end
 
@@ -166,11 +294,10 @@ local function BuildFilteredZoneClusters(uiMapID, filter)
 	for i = 1, #raw do
 		local entry = raw[i]
 		local def = entry.def
-		if NodeMatchesFilter(def, filter) then
-			-- Snap to 0.3% grid so shared spawn points (e.g. Titanium + Rich Saronite) merge cleanly
-			local gx = floor(entry.x * 3 + 0.5)
-			local gy = floor(entry.y * 3 + 0.5)
-			local key = gx * 1000 + gy
+		if NodeMatchesConfig(def, cfg) then
+			local gx = floor(entry.x * 10 + 0.5)
+			local gy = floor(entry.y * 10 + 0.5)
+			local key = gx * 2000 + gy
 			local cl = byCoord[key]
 			if not cl then
 				cl = {
@@ -305,6 +432,7 @@ local function ReleaseWorldPins()
 		worldPool[#worldPool + 1] = pin
 	end
 	lastWorldUiMapID = nil
+	lastWorldPinCount = 0
 end
 
 local function ReleaseMinimapPins()
@@ -329,6 +457,8 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 	local cfg = GetConfig()
 	if not cfg or not cfg.enabled then
 		ReleaseWorldPins()
+		self:UpdateMapButton()
+		self:RefreshOreMenu()
 		return
 	end
 	if not WorldMapFrame or not WorldMapFrame:IsShown() then
@@ -339,6 +469,8 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 	local uiMapID = QuestieCompat and QuestieCompat.GetCurrentUiMapID and QuestieCompat.GetCurrentUiMapID()
 	if not uiMapID or uiMapID <= 0 then
 		ReleaseWorldPins()
+		self:UpdateMapButton()
+		self:RefreshOreMenu()
 		return
 	end
 	if not force and lastWorldUiMapID == uiMapID then
@@ -348,11 +480,18 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 	ReleaseWorldPins()
 	lastWorldUiMapID = uiMapID
 
-	local clusters = BuildFilteredZoneClusters(uiMapID, cfg.filter)
-	if not clusters or #clusters == 0 then return end
+	local clusters = BuildFilteredZoneClusters(uiMapID, cfg)
+	if not clusters or #clusters == 0 then
+		self:UpdateMapButton()
+		self:RefreshOreMenu()
+		return
+	end
 
 	local HBDPins = QuestieCompat and QuestieCompat.HBDPins
 	if not HBDPins then return end
+
+	local mapW = WorldMapButton and WorldMapButton:GetWidth() or 0
+	local mapH = WorldMapButton and WorldMapButton:GetHeight() or 0
 
 	for i = 1, #clusters do
 		local cl = clusters[i]
@@ -362,11 +501,19 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 		pin.tex:SetTexture(ResolveOreIcon(cl.best))
 		pin:SetSize(13, 13)
 		activeWorld[#activeWorld + 1] = pin
-		HBDPins:AddWorldMapIconMap(HBD_REF_WORLD, pin, uiMapID, cl.x / 100, cl.y / 100, 1)
+		HBDPins:AddWorldMapIconMap(HBD_REF_WORLD, pin, uiMapID, cl.x / 100, cl.y / 100, HBD_SHOW_CURRENT)
+		-- Ensure exact placement even if HBD's cached worldmapWidth hasn't refreshed after map open/resize
+		if mapW > 0 and mapH > 0 then
+			pin:SetParent(WorldMapButton)
+			pin:ClearAllPoints()
+			pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", (cl.x / 100) * mapW, -(cl.y / 100) * mapH)
+			pin:SetScale(1)
+			pin:Show()
+		end
 	end
-	if HBDPins.RescaleWorldMapPins then
-		HBDPins.RescaleWorldMapPins()
-	end
+	lastWorldPinCount = #clusters
+	self:UpdateMapButton()
+	self:RefreshOreMenu()
 end
 
 function PathfinderOreVeins:RefreshMinimap(force)
@@ -393,7 +540,7 @@ function PathfinderOreVeins:RefreshMinimap(force)
 	ReleaseMinimapPins()
 	lastMiniUiMapID = uiMapID
 
-	local clusters = BuildFilteredZoneClusters(uiMapID, cfg.filter)
+	local clusters = BuildFilteredZoneClusters(uiMapID, cfg)
 	if not clusters or #clusters == 0 then return end
 
 	local HBDPins = QuestieCompat and QuestieCompat.HBDPins
@@ -412,28 +559,317 @@ function PathfinderOreVeins:RefreshMinimap(force)
 end
 
 function PathfinderOreVeins:RefreshAll(force)
-	self:UpdateMapButton()
 	self:RefreshWorldMap(force)
 	self:RefreshMinimap(force)
+	self:UpdateMapButton()
+	self:RefreshOreMenu()
 end
 
--- WorldMap Corner Toggle Button -------------------------------------
+-- WorldMap-Only Mini Ore Filter Menu --------------------------------
 
-function PathfinderOreVeins:UpdateMapButton()
-	if not mapToggleBtn then return end
+local function StyleObsidian(frame, bgR, bgG, bgB, bgA, bdR, bdG, bdB)
+	frame:SetBackdrop(BACKDROP_SOLID)
+	frame:SetBackdropColor(bgR, bgG, bgB, bgA or 0.96)
+	frame:SetBackdropBorderColor(bdR or 0.22, bdG or 0.23, bdB or 0.28, 1)
+end
+
+local function CreateSmallBtn(parent, w, h, label)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(w, h)
+	StyleObsidian(b, 0.10, 0.11, 0.14, 0.96, 0.22, 0.24, 0.30)
+	local fs = b:CreateFontString(nil, "OVERLAY")
+	fs:SetFont(FONT_PATH, 10, "")
+	fs:SetPoint("CENTER", 0, 0)
+	fs:SetText(label)
+	fs:SetTextColor(0.88, 0.90, 0.94)
+	b.fs = fs
+	b:SetScript("OnEnter", function(self)
+		self:SetBackdropColor(0.17, 0.18, 0.23, 1)
+	end)
+	b:SetScript("OnLeave", function(self)
+		if self._bg then
+			self:SetBackdropColor(self._bg[1], self._bg[2], self._bg[3], 0.96)
+		else
+			self:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
+		end
+	end)
+	return b
+end
+
+function PathfinderOreVeins:RefreshOreMenu()
+	if not oreMenuFrame or not oreMenuFrame:IsShown() then return end
 	local cfg = GetConfig()
-	local on = cfg and cfg.enabled
-	if on then
-		mapToggleBtn:SetBackdropBorderColor(1.0, 0.82, 0.20, 1)
-		mapToggleBtn:SetBackdropColor(0.20, 0.16, 0.06, 0.95)
-		mapToggleBtn.icon:SetDesaturated(false)
-		mapToggleBtn.icon:SetAlpha(1.0)
+	if not cfg then return end
+	EnsureIndexBuilt()
+
+	-- Master ON/OFF pill
+	if cfg.enabled then
+		oreMenuFrame.btnMaster._bg = { 0.08, 0.18, 0.11 }
+		oreMenuFrame.btnMaster:SetBackdropColor(0.08, 0.18, 0.11, 0.96)
+		oreMenuFrame.btnMaster:SetBackdropBorderColor(0.18, 0.55, 0.30, 1)
+		oreMenuFrame.btnMaster.fs:SetText("Ores: |cff4ade80ON|r")
 	else
-		mapToggleBtn:SetBackdropBorderColor(0.32, 0.35, 0.40, 0.9)
-		mapToggleBtn:SetBackdropColor(0.08, 0.09, 0.11, 0.88)
-		mapToggleBtn.icon:SetDesaturated(true)
-		mapToggleBtn.icon:SetAlpha(0.65)
+		oreMenuFrame.btnMaster._bg = { 0.18, 0.08, 0.09 }
+		oreMenuFrame.btnMaster:SetBackdropColor(0.18, 0.08, 0.09, 0.96)
+		oreMenuFrame.btnMaster:SetBackdropBorderColor(0.55, 0.20, 0.22, 1)
+		oreMenuFrame.btnMaster.fs:SetText("Ores: |cfff87171OFF|r")
 	end
+
+	-- Minimap toggle pill
+	if cfg.minimap then
+		oreMenuFrame.btnMini._bg = { 0.08, 0.16, 0.12 }
+		oreMenuFrame.btnMini:SetBackdropColor(0.08, 0.16, 0.12, 0.96)
+		oreMenuFrame.btnMini:SetBackdropBorderColor(0.16, 0.48, 0.28, 1)
+		oreMenuFrame.btnMini.fs:SetText("Minimap: |cff4ade80ON|r")
+	else
+		oreMenuFrame.btnMini._bg = { 0.10, 0.11, 0.14 }
+		oreMenuFrame.btnMini:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
+		oreMenuFrame.btnMini:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
+		oreMenuFrame.btnMini.fs:SetText("Minimap: |cff9ca3afOFF|r")
+	end
+
+	-- Zone Only toggle pill
+	if cfg.zoneOnlyMenu then
+		oreMenuFrame.btnZoneOnly._bg = { 0.14, 0.12, 0.06 }
+		oreMenuFrame.btnZoneOnly:SetBackdropColor(0.14, 0.12, 0.06, 0.96)
+		oreMenuFrame.btnZoneOnly:SetBackdropBorderColor(0.65, 0.52, 0.16, 1)
+		oreMenuFrame.btnZoneOnly.fs:SetText("|cfffacc15Zone Only|r")
+	else
+		oreMenuFrame.btnZoneOnly._bg = { 0.10, 0.11, 0.14 }
+		oreMenuFrame.btnZoneOnly:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
+		oreMenuFrame.btnZoneOnly:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
+		oreMenuFrame.btnZoneOnly.fs:SetText("Zone Only")
+	end
+
+	local uiMapID = QuestieCompat and QuestieCompat.GetCurrentUiMapID and QuestieCompat.GetCurrentUiMapID()
+	local zCounts = (uiMapID and zoneCountsByKey[uiMapID]) or {}
+
+	local shown = 0
+	for i, cat in ipairs(ORE_CATEGORIES) do
+		local row = oreMenuFrame.oreRows[i]
+		local cnt = zCounts[cat.key] or 0
+		if cfg.zoneOnlyMenu and cnt == 0 then
+			row:Hide()
+		else
+			shown = shown + 1
+			local colIdx = (shown - 1) % 2
+			local rowIdx = floor((shown - 1) / 2)
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", oreMenuFrame.gridHost, "TOPLEFT", colIdx * 116, -rowIdx * 23)
+			row.icon:SetTexture(ResolveOreIcon(cat))
+
+			local on = cfg.selected[cat.key] == true
+			if on then
+				row._bg = cnt > 0 and { 0.11, 0.15, 0.12 } or { 0.09, 0.11, 0.10 }
+				row:SetBackdropColor(row._bg[1], row._bg[2], row._bg[3], 0.98)
+				row:SetBackdropBorderColor(cnt > 0 and 0.24 or 0.18, cnt > 0 and 0.56 or 0.34, cnt > 0 and 0.32 or 0.22, 1)
+				row.chk:SetVertexColor(0.25, 0.90, 0.45, 1)
+				row.icon:SetDesaturated(false)
+				row.icon:SetAlpha(cnt > 0 and 1.0 or 0.65)
+			else
+				row._bg = { 0.07, 0.07, 0.09 }
+				row:SetBackdropColor(0.07, 0.07, 0.09, 0.92)
+				row:SetBackdropBorderColor(0.16, 0.17, 0.21, 1)
+				row.chk:SetVertexColor(0.26, 0.26, 0.30, 0.6)
+				row.icon:SetDesaturated(true)
+				row.icon:SetAlpha(0.45)
+			end
+
+			if cnt > 0 then
+				row.label:SetText(format("%s |cfffacc15(%d)|r", cat.label, cnt))
+				row.label:SetTextColor(on and 0.96 or 0.68, on and 0.96 or 0.68, on and 0.98 or 0.72)
+			else
+				row.label:SetText(cat.label)
+				row.label:SetTextColor(on and 0.58 or 0.42, on and 0.58 or 0.42, on and 0.62 or 0.46)
+			end
+			row:Show()
+		end
+	end
+
+	local numRows = max(1, floor((shown + 1) / 2))
+	local gridH = numRows * 23
+	oreMenuFrame.gridHost:SetHeight(gridH)
+	oreMenuFrame:SetHeight(86 + gridH + 20)
+	if shown == 0 then
+		oreMenuFrame.emptyMsg:Show()
+	else
+		oreMenuFrame.emptyMsg:Hide()
+	end
+end
+
+local function CreateOreMenu()
+	if oreMenuFrame or not WorldMapScrollFrame then return oreMenuFrame end
+
+	local f = CreateFrame("Frame", "PathfinderOreFilterMenu", WorldMapScrollFrame)
+	f:SetWidth(246)
+	f:SetHeight(310)
+	f:SetFrameStrata("FULLSCREEN_DIALOG")
+	f:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
+	f:EnableMouse(true)
+	StyleObsidian(f, 0.05, 0.05, 0.07, 0.97, 0.28, 0.26, 0.20)
+
+	-- Header
+	local title = f:CreateFontString(nil, "OVERLAY")
+	title:SetFont(FONT_PATH, 11, "OUTLINE")
+	title:SetPoint("TOPLEFT", 9, -8)
+	title:SetText("|cfffacc15Ore Veins|r |cff888894Filter|r")
+
+	local closeBtn = CreateSmallBtn(f, 18, 18, "x")
+	closeBtn:SetPoint("TOPRIGHT", -6, -6)
+	closeBtn:SetScript("OnClick", function() f:Hide() end)
+
+	-- Row 1: Master ON/OFF, Minimap ON/OFF, Zone Only
+	local btnMaster = CreateSmallBtn(f, 74, 20, "Ores: ON")
+	btnMaster:SetPoint("TOPLEFT", 8, -28)
+	btnMaster:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.enabled = not cfg.enabled
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+	f.btnMaster = btnMaster
+
+	local btnMini = CreateSmallBtn(f, 82, 20, "Minimap: ON")
+	btnMini:SetPoint("LEFT", btnMaster, "RIGHT", 4, 0)
+	btnMini:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.minimap = not cfg.minimap
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+	f.btnMini = btnMini
+
+	local btnZoneOnly = CreateSmallBtn(f, 66, 20, "Zone Only")
+	btnZoneOnly:SetPoint("LEFT", btnMini, "RIGHT", 4, 0)
+	btnZoneOnly:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.zoneOnlyMenu = not cfg.zoneOnlyMenu
+		PathfinderOreVeins:RefreshOreMenu()
+	end)
+	f.btnZoneOnly = btnZoneOnly
+
+	-- Row 2: Expansion Quick Presets (All | None | WotLK | TBC | Classic)
+	local presets = {
+		{ label = "All",     mode = "all",     w = 34 },
+		{ label = "None",    mode = "none",    w = 40 },
+		{ label = "WotLK",   mode = "wotlk",   w = 48 },
+		{ label = "TBC",     mode = "tbc",     w = 38 },
+		{ label = "Classic", mode = "classic", w = 52 },
+	}
+	local prevBtn = nil
+	for _, p in ipairs(presets) do
+		local pb = CreateSmallBtn(f, p.w, 19, p.label)
+		if not prevBtn then
+			pb:SetPoint("TOPLEFT", 8, -53)
+		else
+			pb:SetPoint("LEFT", prevBtn, "RIGHT", 4, 0)
+		end
+		pb:SetScript("OnClick", function()
+			local cfg = GetConfig()
+			if not cfg then return end
+			for _, cat in ipairs(ORE_CATEGORIES) do
+				if p.mode == "all" then
+					cfg.selected[cat.key] = true
+				elseif p.mode == "none" then
+					cfg.selected[cat.key] = false
+				else
+					cfg.selected[cat.key] = (cat.tier == p.mode)
+				end
+			end
+			if p.mode ~= "none" then cfg.enabled = true end
+			PathfinderOreVeins:RefreshAll(true)
+		end)
+		prevBtn = pb
+	end
+
+	-- 2-Column Per-Ore Checkbox Grid
+	local gridHost = CreateFrame("Frame", nil, f)
+	gridHost:SetPoint("TOPLEFT", 8, -79)
+	gridHost:SetWidth(230)
+	gridHost:SetHeight(210)
+	f.gridHost = gridHost
+
+	local emptyMsg = gridHost:CreateFontString(nil, "OVERLAY")
+	emptyMsg:SetFont(FONT_PATH, 10, "")
+	emptyMsg:SetPoint("CENTER", 0, 0)
+	emptyMsg:SetTextColor(0.55, 0.55, 0.62)
+	emptyMsg:SetText("No ore veins in this zone.")
+	emptyMsg:Hide()
+	f.emptyMsg = emptyMsg
+
+	f.oreRows = {}
+	for i, cat in ipairs(ORE_CATEGORIES) do
+		local row = CreateFrame("Button", nil, gridHost)
+		row:SetSize(113, 21)
+		row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		StyleObsidian(row, 0.08, 0.09, 0.11, 0.96, 0.18, 0.20, 0.24)
+
+		local chk = row:CreateTexture(nil, "ARTWORK")
+		chk:SetSize(4, 15)
+		chk:SetPoint("LEFT", 3, 0)
+		chk:SetTexture("Interface\\Buttons\\WHITE8X8")
+		row.chk = chk
+
+		local icon = row:CreateTexture(nil, "ARTWORK")
+		icon:SetSize(14, 14)
+		icon:SetPoint("LEFT", chk, "RIGHT", 4, 0)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		row.icon = icon
+
+		local lbl = row:CreateFontString(nil, "OVERLAY")
+		lbl:SetFont(FONT_PATH, 9.5, "")
+		lbl:SetPoint("LEFT", icon, "RIGHT", 4, 0)
+		lbl:SetPoint("RIGHT", -3, 0)
+		lbl:SetJustifyH("LEFT")
+		row.label = lbl
+
+		row:SetScript("OnClick", function(_, mouseBtn)
+			local cfg = GetConfig()
+			if not cfg then return end
+			if mouseBtn == "RightButton" then
+				-- Right-Click solos ONLY this ore!
+				for _, c2 in ipairs(ORE_CATEGORIES) do
+					cfg.selected[c2.key] = (c2.key == cat.key)
+				end
+				cfg.enabled = true
+			else
+				cfg.selected[cat.key] = not cfg.selected[cat.key]
+				if cfg.selected[cat.key] then cfg.enabled = true end
+			end
+			PathfinderOreVeins:RefreshAll(true)
+		end)
+		row:SetScript("OnEnter", function(self)
+			self:SetBackdropColor(0.16, 0.18, 0.22, 1)
+			local tip = WorldMapTooltip or GameTooltip
+			if tip then
+				tip:SetOwner(self, "ANCHOR_LEFT")
+				tip:SetText(cat.label .. " Ore", 1, 0.85, 0.2)
+				tip:AddLine(format("Mining Skill: %d+", cat.skill), 0.72, 0.88, 1.0)
+				tip:AddLine("Left-Click: Toggle ON/OFF", 0.4, 1.0, 0.5)
+				tip:AddLine("Right-Click: Show ONLY " .. cat.label, 0.4, 0.85, 1.0)
+				tip:Show()
+			end
+		end)
+		row:SetScript("OnLeave", function(self)
+			if self._bg then
+				self:SetBackdropColor(self._bg[1], self._bg[2], self._bg[3], 0.96)
+			end
+			if WorldMapTooltip and WorldMapTooltip:GetOwner() == self then WorldMapTooltip:Hide() end
+			if GameTooltip and GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+		end)
+
+		f.oreRows[i] = row
+	end
+
+	local hint = f:CreateFontString(nil, "OVERLAY")
+	hint:SetFont(FONT_PATH, 9, "")
+	hint:SetPoint("BOTTOMLEFT", 8, 5)
+	hint:SetText("|cff71717aLeft: Toggle  •  Right: Solo ore|r")
+
+	f:Hide()
+	oreMenuFrame = f
+	return f
 end
 
 local function PositionMapToggleButton()
@@ -443,48 +879,81 @@ local function PositionMapToggleButton()
 	mapToggleBtn:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", -6, 6)
 	mapToggleBtn:SetFrameStrata("FULLSCREEN_DIALOG")
 	mapToggleBtn:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 100)
+
+	if oreMenuFrame then
+		oreMenuFrame:SetParent(WorldMapScrollFrame)
+		oreMenuFrame:ClearAllPoints()
+		oreMenuFrame:SetPoint("BOTTOMRIGHT", mapToggleBtn, "TOPRIGHT", 0, 4)
+		oreMenuFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+		oreMenuFrame:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
+	end
+end
+
+function PathfinderOreVeins:UpdateMapButton()
+	if not mapToggleBtn then return end
+	local cfg = GetConfig()
+	local on = cfg and cfg.enabled
+	if on then
+		mapToggleBtn:SetBackdropBorderColor(0.95, 0.78, 0.22, 1)
+		mapToggleBtn:SetBackdropColor(0.16, 0.13, 0.05, 0.95)
+		mapToggleBtn.icon:SetDesaturated(false)
+		mapToggleBtn.icon:SetAlpha(1.0)
+		if lastWorldPinCount > 0 then
+			mapToggleBtn.lbl:SetText(format("Ores (%d)", lastWorldPinCount))
+		else
+			mapToggleBtn.lbl:SetText("Ores")
+		end
+		mapToggleBtn.lbl:SetTextColor(1.0, 0.88, 0.38)
+	else
+		mapToggleBtn:SetBackdropBorderColor(0.30, 0.33, 0.38, 0.9)
+		mapToggleBtn:SetBackdropColor(0.07, 0.08, 0.10, 0.90)
+		mapToggleBtn.icon:SetDesaturated(true)
+		mapToggleBtn.icon:SetAlpha(0.65)
+		mapToggleBtn.lbl:SetText("Ores")
+		mapToggleBtn.lbl:SetTextColor(0.62, 0.65, 0.70)
+	end
 end
 
 local function CreateMapToggleButton()
 	if mapToggleBtn or not WorldMapScrollFrame then return end
 
 	local btn = CreateFrame("Button", "PathfinderOreToggleButton", WorldMapScrollFrame)
-	btn:SetSize(26, 26)
+	btn:SetSize(82, 24)
 	btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	btn:SetBackdrop({
-		bgFile = "Interface\\Buttons\\WHITE8X8",
-		edgeFile = "Interface\\Buttons\\WHITE8X8",
-		tile = false,
-		edgeSize = 1,
-		insets = { left = 0, right = 0, top = 0, bottom = 0 },
-	})
+	StyleObsidian(btn, 0.08, 0.09, 0.11, 0.92, 0.30, 0.33, 0.38)
 
 	local icon = btn:CreateTexture(nil, "ARTWORK")
-	icon:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
-	icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+	icon:SetSize(16, 16)
+	icon:SetPoint("LEFT", btn, "LEFT", 4, 0)
 	icon:SetTexture(PICKAXE_ICON)
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	btn.icon = icon
+
+	local lbl = btn:CreateFontString(nil, "OVERLAY")
+	lbl:SetFont(FONT_PATH, 10, "OUTLINE")
+	lbl:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+	lbl:SetText("Ores")
+	btn.lbl = lbl
 
 	btn:SetScript("OnClick", function(_, mouseBtn)
 		local cfg = GetConfig()
 		if not cfg then return end
 		if mouseBtn == "RightButton" then
-			local idx = 1
-			for i = 1, #FILTER_CYCLE do
-				if FILTER_CYCLE[i] == cfg.filter then
-					idx = i
-					break
-				end
-			end
-			cfg.filter = FILTER_CYCLE[(idx % #FILTER_CYCLE) + 1]
-			cfg.enabled = true
-			print("|cff00ff00[Pathfinder Ore]|r Filter: |cffffd100" .. (FILTER_LABELS[cfg.filter] or cfg.filter) .. "|r")
-		else
 			cfg.enabled = not cfg.enabled
 			print("|cff00ff00[Pathfinder Ore]|r Ore Veins: " .. (cfg.enabled and "|cff33ff66ON|r" or "|cffff5555OFF|r"))
+			PathfinderOreVeins:RefreshAll(true)
+		else
+			local menu = CreateOreMenu()
+			if menu then
+				PositionMapToggleButton()
+				if menu:IsShown() then
+					menu:Hide()
+				else
+					menu:Show()
+					PathfinderOreVeins:RefreshOreMenu()
+				end
+			end
 		end
-		PathfinderOreVeins:RefreshAll(true)
 		if GameTooltip:GetOwner() == btn then
 			btn:GetScript("OnEnter")(btn)
 		end
@@ -496,18 +965,18 @@ local function CreateMapToggleButton()
 		GameTooltip:SetText("Pathfinder Ore Veins", 1, 0.85, 0.2)
 		if cfg then
 			GameTooltip:AddLine("Status: " .. (cfg.enabled and "|cff33ff66ON|r" or "|cffff5555OFF|r"), 1, 1, 1)
-			GameTooltip:AddLine("Filter: |cffffd100" .. (FILTER_LABELS[cfg.filter] or cfg.filter) .. "|r", 0.85, 0.9, 1)
+			GameTooltip:AddLine("Filter: |cffffd100" .. GetActiveFilterSummary(cfg) .. "|r", 0.85, 0.9, 1)
 			GameTooltip:AddLine("Minimap: " .. (cfg.minimap and "|cff33ff66ON|r" or "|cffff5555OFF|r"), 0.85, 0.9, 1)
 		end
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine("Left-Click: Toggle Ore Veins ON/OFF", 0.4, 1, 0.5)
-		GameTooltip:AddLine("Right-Click: Cycle Ore Filter", 0.4, 0.85, 1)
-		GameTooltip:AddLine("Commands: /pf ore [all|wotlk|titanium|saronite|cobalt|minimap]", 0.65, 0.72, 0.80)
+		GameTooltip:AddLine("Left-Click: Open / Close Ore Filter Menu", 0.4, 1, 0.5)
+		GameTooltip:AddLine("Right-Click: Quick Toggle Ore Veins ON/OFF", 0.4, 0.85, 1)
 		GameTooltip:Show()
 	end)
 	btn:SetScript("OnLeave", GameTooltip_Hide)
 
 	mapToggleBtn = btn
+	CreateOreMenu()
 	PositionMapToggleButton()
 	PathfinderOreVeins:UpdateMapButton()
 end
@@ -524,7 +993,7 @@ function PathfinderOreVeins:HandleSlash(arg)
 	arg = lower(string.trim(arg or ""))
 	if arg == "" then
 		cfg.enabled = not cfg.enabled
-		print("|cff00ff00[Pathfinder Ore]|r Ore Veins: " .. (cfg.enabled and "|cff33ff66ON|r" or "|cffff5555OFF|r") .. " (Filter: " .. (FILTER_LABELS[cfg.filter] or cfg.filter) .. ")")
+		print("|cff00ff00[Pathfinder Ore]|r Ore Veins: " .. (cfg.enabled and "|cff33ff66ON|r" or "|cffff5555OFF|r") .. " (" .. GetActiveFilterSummary(cfg) .. ")")
 	elseif arg == "on" then
 		cfg.enabled = true
 		print("|cff00ff00[Pathfinder Ore]|r Ore Veins: |cff33ff66ON|r")
@@ -534,16 +1003,16 @@ function PathfinderOreVeins:HandleSlash(arg)
 	elseif arg == "minimap" or arg == "mini" then
 		cfg.minimap = not cfg.minimap
 		print("|cff00ff00[Pathfinder Ore]|r Minimap Ore Veins: " .. (cfg.minimap and "|cff33ff66ON|r" or "|cffff5555OFF|r"))
-	elseif FILTER_LABELS[arg] then
-		cfg.filter = arg
+	elseif arg == "all" or arg == "wotlk" or arg == "tbc" or arg == "classic" or CAT_BY_KEY[arg] then
+		ApplyLegacyFilterToSelected(cfg.selected, arg)
 		cfg.enabled = true
-		print("|cff00ff00[Pathfinder Ore]|r Filter set to: |cffffd100" .. FILTER_LABELS[arg] .. "|r")
+		print("|cff00ff00[Pathfinder Ore]|r Filter set to: |cffffd100" .. GetActiveFilterSummary(cfg) .. "|r")
 	else
-		print("|cff00ff00[Pathfinder Ore]|r Usage:")
+		print("|cff00ff00[Pathfinder Ore]|r Usage (or click the |cffffd100Ores|r button on your World Map):")
 		print("  |cffffff00/pf ore|r — Toggle Ore Veins ON/OFF")
 		print("  |cffffff00/pf ore minimap|r — Toggle Minimap pins ON/OFF")
-		print("  |cffffff00/pf ore all|wotlk|tbc|classic|r — Filter by expansion")
-		print("  |cffffff00/pf ore titanium|saronite|cobalt|thorium|mithril|adamantite|feliron|r — Specific ore")
+		print("  |cffffff00/pf ore all|wotlk|tbc|classic|r — Select expansion tier")
+		print("  |cffffff00/pf ore titanium|saronite|cobalt|khorium|adamantite|feliron|thorium|darkiron|mithril|iron|tin|copper|r")
 		return
 	end
 
@@ -563,13 +1032,13 @@ evFrame:SetScript("OnEvent", function(self, event)
 		if WorldMapFrame and WorldMapFrame:IsShown() then
 			CreateMapToggleButton()
 			PathfinderOreVeins:RefreshWorldMap(false)
+			PathfinderOreVeins:RefreshOreMenu()
 		end
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
 		CreateMapToggleButton()
 		if Questie and Questie.started then
 			PathfinderOreVeins:RefreshAll(true)
 		else
-			-- Wait cleanly until Questie finishes async startup, then stop OnUpdate
 			initPoll = 0
 			self:SetScript("OnUpdate", function(f, elapsed)
 				initPoll = initPoll + elapsed
@@ -590,5 +1059,19 @@ if WorldMapFrame then
 		CreateMapToggleButton()
 		PositionMapToggleButton()
 		PathfinderOreVeins:RefreshWorldMap(true)
+	end)
+	WorldMapFrame:HookScript("OnHide", function()
+		if oreMenuFrame then
+			oreMenuFrame:Hide()
+		end
+	end)
+end
+
+if WorldMapButton then
+	WorldMapButton:HookScript("OnSizeChanged", function()
+		if WorldMapFrame and WorldMapFrame:IsShown() then
+			PositionMapToggleButton()
+			PathfinderOreVeins:RefreshWorldMap(true)
+		end
 	end)
 end
