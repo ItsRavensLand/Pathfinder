@@ -871,6 +871,7 @@ function PathfinderOreVeins:RefreshOreMenu()
 	local rcfg = PathfinderOreRoutes and PathfinderOreRoutes.GetConfig and PathfinderOreRoutes.GetConfig()
 	local activeRoute = PathfinderOreRoutes and PathfinderOreRoutes.GetRouteForMap and PathfinderOreRoutes:GetRouteForMap(uiMapID)
 	local hasTurbo = PathfinderOreRoutes and PathfinderOreRoutes.HasTurboRoute and PathfinderOreRoutes:HasTurboRoute(uiMapID)
+	local hasTwin = PathfinderOreRoutes and PathfinderOreRoutes.HasTwinRoute and PathfinderOreRoutes:HasTwinRoute(uiMapID)
 
 	local y = -42
 
@@ -925,12 +926,15 @@ function PathfinderOreVeins:RefreshOreMenu()
 		local rOn = rcfg and rcfg.enabled
 		local aOn = PathfinderOreRoutes.IsArrowActive and PathfinderOreRoutes:IsArrowActive()
 		local isRev = rcfg and rcfg.reverse
+		local isTwin = activeRoute.isTwin == true
 		local isTurbo = activeRoute.isTurbo == true
 		local m = floor(activeRoute.lapSec / 60)
 		local s = activeRoute.lapSec - m * 60
 
 		if rOn then
-			if isTurbo then
+			if isTwin then
+				f.routeCard:SetBackdropBorderColor(0.16, 0.56, 0.34, 1)
+			elseif isTurbo then
 				f.routeCard:SetBackdropBorderColor(0.56, 0.42, 0.14, 1)
 			else
 				f.routeCard:SetBackdropBorderColor(0.14, 0.44, 0.56, 1)
@@ -939,11 +943,15 @@ function PathfinderOreVeins:RefreshOreMenu()
 			f.routeCard:SetBackdropBorderColor(0.18, 0.20, 0.26, 1)
 		end
 
-		local tagCol = isTurbo and "|cfffacc15" or "|cff38bdf8"
-		f.routeTitle:SetText(format("|cff94a3b8FARM ROUTE|r  %s%dm%02ds · %d/%d|r", tagCol, m, s, activeRoute.covered, activeRoute.ores))
+		local tagCol = isTwin and "|cff4ade80" or (isTurbo and "|cfffacc15" or "|cff38bdf8")
+		local hdrLbl = isTwin and "|cff4ade80TWIN LOOP|r" or "|cff94a3b8FARM ROUTE|r"
+		f.routeTitle:SetText(format("%s  %s%dm%02ds · %d/%d|r", hdrLbl, tagCol, m, s, activeRoute.covered, activeRoute.ores))
 
 		if rOn then
-			if isTurbo then
+			if isTwin then
+				SetBtnColors(f.btnRouteLine, 0.06, 0.20, 0.12, 0.18, 0.68, 0.38, 0.09, 0.27, 0.17)
+				f.btnRouteLine.fs:SetText("Line: |cff4ade80ON|r")
+			elseif isTurbo then
 				SetBtnColors(f.btnRouteLine, 0.20, 0.15, 0.04, 0.76, 0.58, 0.16, 0.27, 0.20, 0.06)
 				f.btnRouteLine.fs:SetText("Line: |cfffacc15ON|r")
 			else
@@ -964,10 +972,57 @@ function PathfinderOreVeins:RefreshOreMenu()
 			f.btnArrow.fs:SetText("|cffecfdf5Start Farming Arrow|r")
 		end
 
-		-- Mode choice row (clean 2-way toggle only when zone has Turbo!)
-		if hasTurbo then
+		-- Mode choice row: 3-way [Full | Turbo | Twin] when zone has Twin, 2-way [Full 100% | Turbo +XX%] when Turbo only!
+		if hasTwin then
+			f.btnModeFull:SetWidth(56)
+			f.btnModeTurbo:SetWidth(58)
+			f.btnModeTwin:SetWidth(56)
 			f.btnModeFull:Show()
 			f.btnModeTurbo:Show()
+			f.btnModeTwin:Show()
+			f.routeSubInfo:Hide()
+
+			local twRoute = PathfinderOreRoutes.GetTwinRouteForMap and PathfinderOreRoutes:GetTwinRouteForMap(uiMapID)
+			if twRoute then
+				local tm = floor(twRoute.lapSec / 60)
+				local ts = twRoute.lapSec - tm * 60
+				f.btnModeTwin._tipTitle = "Twin Cross-Zone: " .. twRoute.name:gsub(" %(Twin%)", "")
+				f.btnModeTwin._tipLines = {
+					format("%d open-air ores · ~%dm%02ds · seamless cross-border loop", twRoute.covered, tm, ts),
+					(twRoute.key == "sb_wg") and "Auto-skips Wintergrasp during active WG battles!" or "Zero caves · 100% Wintergrasp-battle-safe!",
+				}
+			end
+
+			if isTwin then
+				SetBtnColors(f.btnModeFull,  0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeFull.fs:SetText("|cff9ca3afFull|r")
+				SetBtnColors(f.btnModeTurbo, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeTurbo.fs:SetText("|cff9ca3afTurbo|r")
+				SetBtnColors(f.btnModeTwin,  0.06, 0.20, 0.12, 0.20, 0.72, 0.42, 0.09, 0.27, 0.17)
+				f.btnModeTwin.fs:SetText("|cff4ade80Twin|r")
+			elseif isTurbo then
+				SetBtnColors(f.btnModeFull,  0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeFull.fs:SetText("|cff9ca3afFull|r")
+				SetBtnColors(f.btnModeTurbo, 0.22, 0.16, 0.04, 0.86, 0.64, 0.16, 0.29, 0.21, 0.06)
+				f.btnModeTurbo.fs:SetText("|cfffacc15Turbo|r")
+				SetBtnColors(f.btnModeTwin,  0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeTwin.fs:SetText("|cff9ca3afTwin|r")
+			else
+				SetBtnColors(f.btnModeFull,  0.06, 0.17, 0.23, 0.20, 0.68, 0.84, 0.09, 0.23, 0.30)
+				f.btnModeFull.fs:SetText("|cff38bdf8Full|r")
+				SetBtnColors(f.btnModeTurbo, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeTurbo.fs:SetText("|cff9ca3afTurbo|r")
+				SetBtnColors(f.btnModeTwin,  0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeTwin.fs:SetText("|cff9ca3afTwin|r")
+			end
+			f.btnFlip:SetWidth(43)
+			f.btnFlip.fs:SetText(isRev and "CCW" or "CW")
+		elseif hasTurbo then
+			f.btnModeFull:SetWidth(84)
+			f.btnModeTurbo:SetWidth(86)
+			f.btnModeFull:Show()
+			f.btnModeTurbo:Show()
+			f.btnModeTwin:Hide()
 			f.routeSubInfo:Hide()
 			local tRoute = PathfinderOreRoutes.TURBO_ROUTES and PathfinderOreRoutes.TURBO_ROUTES[uiMapID]
 			local tLbl = (tRoute and tRoute.gainPct and tRoute.gainPct >= 1) and format("Turbo +%d%%", floor(tRoute.gainPct + 0.5)) or "Turbo"
@@ -987,6 +1042,7 @@ function PathfinderOreVeins:RefreshOreMenu()
 		else
 			f.btnModeFull:Hide()
 			f.btnModeTurbo:Hide()
+			f.btnModeTwin:Hide()
 			f.routeSubInfo:Show()
 			f.routeSubInfo:SetText(format("|cff94a3b8%d pts · %.1f nodes/min|r", #activeRoute.pts, activeRoute.opm))
 			f.btnFlip:SetWidth(58)
@@ -1342,27 +1398,39 @@ local function CreateOreMenu()
 	end)
 	f.btnArrow = btnArrow
 
-	local btnModeFull = RegBtn(CreateSmallBtn(routeCard, 84, 20, "Full 100%", 9.5))
+	local btnModeFull = RegBtn(CreateSmallBtn(routeCard, 56, 20, "Full", 9.5))
 	btnModeFull:SetPoint("TOPLEFT", 9, -58)
-	btnModeFull._tipTitle = "Full 100% Coverage (Cyan)"
-	btnModeFull._tipLines = { "Covers every single ore spawn in the zone — best when farming solo" }
+	btnModeFull._tipTitle = "Full 100% Open-Air (Cyan)"
+	btnModeFull._tipLines = { "Covers 100% of flyable open-air nodes (zero caves, zero solo pool-lock)" }
 	btnModeFull:SetScript("OnClick", function()
-		if PathfinderOreRoutes and PathfinderOreRoutes.ToggleMode then
-			PathfinderOreRoutes:ToggleMode(false)
+		if PathfinderOreRoutes and PathfinderOreRoutes.SetMode then
+			PathfinderOreRoutes:SetMode("full")
 		end
 	end)
 	f.btnModeFull = btnModeFull
 
-	local btnModeTurbo = RegBtn(CreateSmallBtn(routeCard, 86, 20, "Turbo +15%", 9.5))
+	local btnModeTurbo = RegBtn(CreateSmallBtn(routeCard, 58, 20, "Turbo", 9.5))
 	btnModeTurbo:SetPoint("LEFT", btnModeFull, "RIGHT", 1, 0)
-	btnModeTurbo._tipTitle = "Turbo Max-Yield (Gold)"
-	btnModeTurbo._tipLines = { "Skips slow low-density cliff wings for +15% faster ores/hr!" }
+	btnModeTurbo._tipTitle = "Single-Zone Turbo Open-Air (Gold)"
+	btnModeTurbo._tipLines = { "Fast high-density loop skipping slow cliffs & indoor caves" }
 	btnModeTurbo:SetScript("OnClick", function()
-		if PathfinderOreRoutes and PathfinderOreRoutes.ToggleMode then
-			PathfinderOreRoutes:ToggleMode(true)
+		if PathfinderOreRoutes and PathfinderOreRoutes.SetMode then
+			PathfinderOreRoutes:SetMode("turbo")
 		end
 	end)
 	f.btnModeTurbo = btnModeTurbo
+
+	local btnModeTwin = RegBtn(CreateSmallBtn(routeCard, 56, 20, "Twin", 9.5))
+	btnModeTwin:SetPoint("LEFT", btnModeTurbo, "RIGHT", 1, 0)
+	btnModeTwin._tipTitle = "Twin Cross-Zone Super-Loop (Green)"
+	btnModeTwin._tipLines = { "Seamless 2-zone border-crossing loop (breaks peak-hour tailgating)" }
+	btnModeTwin:SetScript("OnClick", function()
+		if PathfinderOreRoutes and PathfinderOreRoutes.SetMode then
+			PathfinderOreRoutes:SetMode("twin")
+		end
+	end)
+	btnModeTwin:Hide()
+	f.btnModeTwin = btnModeTwin
 
 	local routeSubInfo = routeCard:CreateFontString(nil, "OVERLAY")
 	routeSubInfo:SetFont(FONT_PATH, 9, "")
