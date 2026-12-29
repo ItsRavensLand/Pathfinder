@@ -121,6 +121,7 @@ Modules\FramePool\QuestieFrame.lua
 Modules\Map\QuestieMap.lua
 Modules\Map\QuestieMapUtils.lua
 Modules\Map\PathfinderOreVeins.lua
+Modules\Map\PathfinderOreRoutes.lua
 Modules\Map\WeaponMasterSkills.lua
 Modules\Quest\AvailableQuests.lua
 Modules\Quest\QuestLogCache.lua

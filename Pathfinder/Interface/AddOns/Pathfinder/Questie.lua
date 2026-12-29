@@ -69,11 +69,20 @@ local function PathfinderOnSlash(input)
             print("|cff00ff00[Pathfinder]|r Ore Veins module is not ready yet.")
         end
         return
+    elseif cmd == "route" or cmd == "routes" or cmd == "loop" or string.sub(cmd, 1, 6) == "route " or string.sub(cmd, 1, 5) == "loop " then
+        local arg = string.match(input, "^%S+%s*(.*)$") or ""
+        if PathfinderOreRoutes and PathfinderOreRoutes.HandleSlash then
+            PathfinderOreRoutes:HandleSlash(arg)
+        else
+            print("|cff00ff00[Pathfinder]|r Ore Routes module is not ready yet.")
+        end
+        return
     elseif cmd == "help" or cmd == "?" then
         print("|cff00ff00[Pathfinder]|r Commands:")
         print("  |cffffff00/pf|r - Open unified Pathfinder Settings Hub (Quests / Arrow / Map / Ores)")
         print("  |cffffff00/pf quest|r | |cffffff00/pf arrow|r | |cffffff00/pf map|r | |cffffff00/pf ores|r - Jump to a specific tab")
         print("  |cffffff00/pf ore [all|wotlk|titanium|saronite|cobalt|alpha 70|fade|rings|icons]|r - Quick Ore Veins command")
+        print("  |cffffff00/pf route [on|off|arrow|stop|flip|mini]|r - Optimal Northrend closed ore farming loops")
         print("  |cffffff00/way [zone] x y [desc]|r - Set a waypoint")
         print("  |cffffff00/pf <questie cmd>|r - Forward to Questie (e.g. toggle, tracker, journey)")
         return

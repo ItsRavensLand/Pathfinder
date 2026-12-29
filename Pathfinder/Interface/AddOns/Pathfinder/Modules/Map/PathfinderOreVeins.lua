@@ -20,6 +20,7 @@ local HBD_REF_WORLD   = "PathfinderOreWorld"
 local HBD_REF_MINIMAP = "PathfinderOreMinimap"
 local HBD_SHOW_CURRENT = -1
 local PICKAXE_ICON     = "Interface\\AddOns\\Pathfinder\\Icons\\Obsidian\\Townsfolk\\mining.tga"
+local SETTINGS_ICON    = "Interface\\AddOns\\Pathfinder\\Icons\\tracker_settings.tga"
 local ORE_ICON_DIR     = "Interface\\AddOns\\Pathfinder\\Icons\\Ores\\"
 local ORE_RING_ICON    = "Interface\\AddOns\\Pathfinder\\Icons\\ore_ring.tga"
 local ORE_HEX_ICON     = "Interface\\AddOns\\Pathfinder\\Icons\\ore_hex.tga"
@@ -233,7 +234,7 @@ local function GetConfig()
 		cfg = {
 			enabled = false,
 			minimap = true,
-			zoneOnlyMenu = false,
+			zoneOnlyMenu = true,
 			selected = {},
 		}
 		ApplyLegacyFilterToSelected(cfg.selected, "all")
@@ -245,9 +246,13 @@ local function GetConfig()
 		cfg.miniAlpha = 0.70    -- 70% opacity by default (adjustable 10%-100% in Ores menu)
 		cfg.miniPresetV2 = true
 	end
+	if not cfg.menuCleanV2 then
+		cfg.zoneOnlyMenu = true
+		cfg.menuCleanV2 = true
+	end
 	if cfg.miniStyle == nil then cfg.miniStyle = "icons" end
 	if cfg.miniAlpha == nil then cfg.miniAlpha = 0.70 end
-	if cfg.zoneOnlyMenu == nil then cfg.zoneOnlyMenu = false end
+	if cfg.zoneOnlyMenu == nil then cfg.zoneOnlyMenu = true end
 	if type(cfg.selected) ~= "table" then
 		cfg.selected = {}
 		ApplyLegacyFilterToSelected(cfg.selected, cfg.filter or "all")
@@ -749,35 +754,85 @@ function PathfinderOreVeins:RefreshAll(force)
 	end
 end
 
--- WorldMap-Only Mini Ore Filter Menu --------------------------------
+-- WorldMap-Only Clean Obsidian Mining Panel -------------------------
 
 local function StyleObsidian(frame, bgR, bgG, bgB, bgA, bdR, bdG, bdB)
 	frame:SetBackdrop(BACKDROP_SOLID)
 	frame:SetBackdropColor(bgR, bgG, bgB, bgA or 0.96)
-	frame:SetBackdropBorderColor(bdR or 0.22, bdG or 0.23, bdB or 0.28, 1)
+	frame:SetBackdropBorderColor(bdR or 0.20, bdG or 0.22, bdB or 0.28, 1)
 end
 
-local function CreateSmallBtn(parent, w, h, label)
+local function SetBtnColors(btn, bgR, bgG, bgB, bdR, bdG, bdB, hR, hG, hB)
+	btn._bg = { bgR, bgG, bgB }
+	btn._hover = { hR or min(1, bgR + 0.07), hG or min(1, bgG + 0.07), hB or min(1, bgB + 0.08) }
+	btn:SetBackdropColor(bgR, bgG, bgB, 0.96)
+	btn:SetBackdropBorderColor(bdR, bdG, bdB, 1)
+end
+
+local function HideMapTip(owner)
+	if WorldMapTooltip and WorldMapTooltip:GetOwner() == owner then WorldMapTooltip:Hide() end
+	if GameTooltip and GameTooltip:GetOwner() == owner then GameTooltip:Hide() end
+end
+
+local function CreateSmallBtn(parent, w, h, label, fontSize)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(w, h)
-	StyleObsidian(b, 0.10, 0.11, 0.14, 0.96, 0.22, 0.24, 0.30)
+	StyleObsidian(b, 0.10, 0.11, 0.14, 0.96, 0.20, 0.22, 0.28)
+	b._bg = { 0.10, 0.11, 0.14 }
+	b._hover = { 0.17, 0.19, 0.24 }
 	local fs = b:CreateFontString(nil, "OVERLAY")
-	fs:SetFont(FONT_PATH, 10, "")
+	fs:SetFont(FONT_PATH, fontSize or 10, "")
 	fs:SetPoint("CENTER", 0, 0)
-	fs:SetText(label)
+	fs:SetText(label or "")
 	fs:SetTextColor(0.88, 0.90, 0.94)
 	b.fs = fs
 	b:SetScript("OnEnter", function(self)
-		self:SetBackdropColor(0.17, 0.18, 0.23, 1)
-	end)
-	b:SetScript("OnLeave", function(self)
-		if self._bg then
-			self:SetBackdropColor(self._bg[1], self._bg[2], self._bg[3], 0.96)
-		else
-			self:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
+		local hv = self._hover or { 0.17, 0.19, 0.24 }
+		self:SetBackdropColor(hv[1], hv[2], hv[3], 1)
+		if self._tipTitle then
+			local tip = WorldMapTooltip or GameTooltip
+			if tip then
+				tip:SetOwner(self, "ANCHOR_LEFT")
+				tip:SetText(self._tipTitle, 1, 0.85, 0.2)
+				if self._tipLines then
+					for i = 1, #self._tipLines do
+						tip:AddLine(self._tipLines[i], 0.84, 0.88, 0.95, true)
+					end
+				end
+				tip:Show()
+			end
 		end
 	end)
+	b:SetScript("OnLeave", function(self)
+		local bg = self._bg or { 0.10, 0.11, 0.14 }
+		self:SetBackdropColor(bg[1], bg[2], bg[3], 0.96)
+		HideMapTip(self)
+	end)
 	return b
+end
+
+local function SyncOreMenuLevels()
+	if not oreMenuFrame then return end
+	local base = oreMenuFrame:GetFrameLevel() or 120
+	if oreMenuFrame.settingsCard then oreMenuFrame.settingsCard:SetFrameLevel(base + 1) end
+	if oreMenuFrame.routeCard    then oreMenuFrame.routeCard:SetFrameLevel(base + 1) end
+	if oreMenuFrame.presetHost   then oreMenuFrame.presetHost:SetFrameLevel(base + 1) end
+	if oreMenuFrame.gridHost     then oreMenuFrame.gridHost:SetFrameLevel(base + 1) end
+	if oreMenuFrame.allChildBtns then
+		for i = 1, #oreMenuFrame.allChildBtns do
+			oreMenuFrame.allChildBtns[i]:SetFrameLevel(base + 3)
+		end
+	end
+	if oreMenuFrame.presetBtns then
+		for i = 1, #oreMenuFrame.presetBtns do
+			oreMenuFrame.presetBtns[i]:SetFrameLevel(base + 3)
+		end
+	end
+	if oreMenuFrame.oreRows then
+		for i = 1, #oreMenuFrame.oreRows do
+			oreMenuFrame.oreRows[i]:SetFrameLevel(base + 3)
+		end
+	end
 end
 
 function PathfinderOreVeins:RefreshOreMenu()
@@ -786,72 +841,213 @@ function PathfinderOreVeins:RefreshOreMenu()
 	if not cfg then return end
 	EnsureIndexBuilt()
 
-	-- Master ON/OFF pill
+	local f = oreMenuFrame
+
+	-- Header accent + Master ON/OFF pill
 	if cfg.enabled then
-		oreMenuFrame.btnMaster._bg = { 0.08, 0.18, 0.11 }
-		oreMenuFrame.btnMaster:SetBackdropColor(0.08, 0.18, 0.11, 0.96)
-		oreMenuFrame.btnMaster:SetBackdropBorderColor(0.18, 0.55, 0.30, 1)
-		oreMenuFrame.btnMaster.fs:SetText("Ores: |cff4ade80ON|r")
+		f.topAccent:SetVertexColor(0.86, 0.66, 0.18, 0.95)
+		SetBtnColors(f.btnMaster, 0.07, 0.20, 0.13, 0.18, 0.60, 0.34, 0.10, 0.27, 0.17)
+		f.btnMaster.dot:SetVertexColor(0.28, 0.94, 0.52, 1)
+		f.btnMaster.fs:SetText("|cff4ade80ON|r")
 	else
-		oreMenuFrame.btnMaster._bg = { 0.18, 0.08, 0.09 }
-		oreMenuFrame.btnMaster:SetBackdropColor(0.18, 0.08, 0.09, 0.96)
-		oreMenuFrame.btnMaster:SetBackdropBorderColor(0.55, 0.20, 0.22, 1)
-		oreMenuFrame.btnMaster.fs:SetText("Ores: |cfff87171OFF|r")
+		f.topAccent:SetVertexColor(0.32, 0.35, 0.42, 0.70)
+		SetBtnColors(f.btnMaster, 0.16, 0.08, 0.09, 0.48, 0.20, 0.22, 0.22, 0.11, 0.12)
+		f.btnMaster.dot:SetVertexColor(0.95, 0.42, 0.42, 1)
+		f.btnMaster.fs:SetText("|cfff87171OFF|r")
 	end
 
-	-- Minimap toggle pill (Left: ON/OFF, Right: Fade / Rings / Icons)
-	local mTag = (cfg.miniStyle == "rings") and "Rings" or ((cfg.miniStyle == "icons") and "Icons" or "Fade")
-	if cfg.minimap then
-		oreMenuFrame.btnMini._bg = { 0.08, 0.16, 0.12 }
-		oreMenuFrame.btnMini:SetBackdropColor(0.08, 0.16, 0.12, 0.96)
-		oreMenuFrame.btnMini:SetBackdropBorderColor(0.16, 0.48, 0.28, 1)
-		oreMenuFrame.btnMini.fs:SetText("Mini: |cff4ade80" .. mTag .. "|r")
+	-- Settings gear toggle appearance
+	if f.settingsOpen then
+		SetBtnColors(f.btnSettings, 0.18, 0.14, 0.05, 0.78, 0.60, 0.18, 0.24, 0.19, 0.08)
+		f.btnSettings.icon:SetVertexColor(1.0, 0.84, 0.28, 1)
 	else
-		oreMenuFrame.btnMini._bg = { 0.10, 0.11, 0.14 }
-		oreMenuFrame.btnMini:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
-		oreMenuFrame.btnMini:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
-		oreMenuFrame.btnMini.fs:SetText("Mini: |cff9ca3afOFF|r")
-	end
-
-	-- Zone Only toggle pill
-	if cfg.zoneOnlyMenu then
-		oreMenuFrame.btnZoneOnly._bg = { 0.14, 0.12, 0.06 }
-		oreMenuFrame.btnZoneOnly:SetBackdropColor(0.14, 0.12, 0.06, 0.96)
-		oreMenuFrame.btnZoneOnly:SetBackdropBorderColor(0.65, 0.52, 0.16, 1)
-		oreMenuFrame.btnZoneOnly.fs:SetText("|cfffacc15Zone Only|r")
-	else
-		oreMenuFrame.btnZoneOnly._bg = { 0.10, 0.11, 0.14 }
-		oreMenuFrame.btnZoneOnly:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
-		oreMenuFrame.btnZoneOnly:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
-		oreMenuFrame.btnZoneOnly.fs:SetText("Zone Only")
-	end
-
-	-- Opacity readout + Auto-Fade toggle pill
-	local pct = floor((tonumber(cfg.miniAlpha) or 0.55) * 100 + 0.5)
-	if oreMenuFrame.alphaVal then
-		oreMenuFrame.alphaVal:SetText(format("%d%%", pct))
-	end
-	if oreMenuFrame.btnAutoFade then
-		local isFade = (cfg.miniStyle == "fade")
-		if isFade then
-			oreMenuFrame.btnAutoFade._bg = { 0.08, 0.16, 0.12 }
-			oreMenuFrame.btnAutoFade:SetBackdropColor(0.08, 0.16, 0.12, 0.96)
-			oreMenuFrame.btnAutoFade:SetBackdropBorderColor(0.16, 0.48, 0.28, 1)
-			oreMenuFrame.btnAutoFade.fs:SetText("CloseFade: |cff4ade80ON|r")
-		else
-			oreMenuFrame.btnAutoFade._bg = { 0.10, 0.11, 0.14 }
-			oreMenuFrame.btnAutoFade:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
-			oreMenuFrame.btnAutoFade:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
-			oreMenuFrame.btnAutoFade.fs:SetText("CloseFade: |cff9ca3afOFF|r")
-		end
+		SetBtnColors(f.btnSettings, 0.10, 0.11, 0.14, 0.20, 0.22, 0.28, 0.17, 0.19, 0.24)
+		f.btnSettings.icon:SetVertexColor(0.68, 0.72, 0.80, 0.95)
 	end
 
 	local uiMapID = QuestieCompat and QuestieCompat.GetCurrentUiMapID and QuestieCompat.GetCurrentUiMapID()
 	local zCounts = (uiMapID and zoneCountsByKey[uiMapID]) or {}
 
+	local rcfg = PathfinderOreRoutes and PathfinderOreRoutes.GetConfig and PathfinderOreRoutes.GetConfig()
+	local activeRoute = PathfinderOreRoutes and PathfinderOreRoutes.GetRouteForMap and PathfinderOreRoutes:GetRouteForMap(uiMapID)
+	local hasTurbo = PathfinderOreRoutes and PathfinderOreRoutes.HasTurboRoute and PathfinderOreRoutes:HasTurboRoute(uiMapID)
+
+	local y = -42
+
+	-- 1) Collapsible Settings Drawer (hidden by default for zero clutter!)
+	if f.settingsOpen then
+		f.settingsCard:ClearAllPoints()
+		f.settingsCard:SetPoint("TOPLEFT", f, "TOPLEFT", 10, y)
+		f.settingsCard:Show()
+
+		if cfg.minimap then
+			SetBtnColors(f.btnMini, 0.07, 0.19, 0.13, 0.18, 0.56, 0.32, 0.11, 0.26, 0.18)
+			f.btnMini.fs:SetText("|cff4ade80ON|r")
+		else
+			SetBtnColors(f.btnMini, 0.10, 0.11, 0.14, 0.22, 0.24, 0.30, 0.16, 0.18, 0.22)
+			f.btnMini.fs:SetText("|cff9ca3afOFF|r")
+		end
+
+		local curStyle = cfg.miniStyle or "icons"
+		for _, pair in ipairs({
+			{ btn = f.btnStyleFade,  key = "fade"  },
+			{ btn = f.btnStyleIcons, key = "icons" },
+			{ btn = f.btnStyleRings, key = "rings" },
+		}) do
+			if curStyle == pair.key then
+				SetBtnColors(pair.btn, 0.07, 0.19, 0.24, 0.20, 0.68, 0.84, 0.11, 0.25, 0.31)
+				pair.btn.fs:SetTextColor(0.88, 0.98, 1.0)
+			else
+				SetBtnColors(pair.btn, 0.09, 0.10, 0.13, 0.19, 0.21, 0.26, 0.15, 0.17, 0.22)
+				pair.btn.fs:SetTextColor(0.62, 0.66, 0.74)
+			end
+		end
+
+		local pct = floor((tonumber(cfg.miniAlpha) or 0.70) * 100 + 0.5)
+		f.alphaVal:SetText(format("%d%%", pct))
+
+		local miniLineOn = rcfg and rcfg.minimap
+		if miniLineOn then
+			SetBtnColors(f.btnMiniRoute, 0.07, 0.19, 0.24, 0.18, 0.62, 0.78, 0.11, 0.25, 0.31)
+			f.btnMiniRoute.fs:SetText("|cff38bdf8ON|r")
+		else
+			SetBtnColors(f.btnMiniRoute, 0.10, 0.11, 0.14, 0.22, 0.24, 0.30, 0.16, 0.18, 0.22)
+			f.btnMiniRoute.fs:SetText("|cff9ca3afOFF|r")
+		end
+
+		y = y - 104 - 8
+	else
+		f.settingsCard:Hide()
+	end
+
+	-- 2) Farm Route Card (ONLY shown in zones with an optimal farm loop!)
+	if activeRoute and PathfinderOreRoutes then
+		local rOn = rcfg and rcfg.enabled
+		local aOn = PathfinderOreRoutes.IsArrowActive and PathfinderOreRoutes:IsArrowActive()
+		local isRev = rcfg and rcfg.reverse
+		local isTurbo = activeRoute.isTurbo == true
+		local m = floor(activeRoute.lapSec / 60)
+		local s = activeRoute.lapSec - m * 60
+
+		if rOn then
+			if isTurbo then
+				f.routeCard:SetBackdropBorderColor(0.56, 0.42, 0.14, 1)
+			else
+				f.routeCard:SetBackdropBorderColor(0.14, 0.44, 0.56, 1)
+			end
+		else
+			f.routeCard:SetBackdropBorderColor(0.18, 0.20, 0.26, 1)
+		end
+
+		local tagCol = isTurbo and "|cfffacc15" or "|cff38bdf8"
+		f.routeTitle:SetText(format("|cff94a3b8FARM ROUTE|r  %s%dm%02ds · %d/%d|r", tagCol, m, s, activeRoute.covered, activeRoute.ores))
+
+		if rOn then
+			if isTurbo then
+				SetBtnColors(f.btnRouteLine, 0.20, 0.15, 0.04, 0.76, 0.58, 0.16, 0.27, 0.20, 0.06)
+				f.btnRouteLine.fs:SetText("Line: |cfffacc15ON|r")
+			else
+				SetBtnColors(f.btnRouteLine, 0.06, 0.17, 0.22, 0.18, 0.64, 0.80, 0.09, 0.23, 0.29)
+				f.btnRouteLine.fs:SetText("Line: |cff38bdf8ON|r")
+			end
+		else
+			SetBtnColors(f.btnRouteLine, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.15, 0.17, 0.22)
+			f.btnRouteLine.fs:SetText("Line: |cff9ca3afOFF|r")
+		end
+
+		-- Big unmistakable primary CTA button
+		if aOn then
+			SetBtnColors(f.btnArrow, 0.24, 0.15, 0.04, 0.90, 0.68, 0.16, 0.32, 0.21, 0.06)
+			f.btnArrow.fs:SetText("|cfffacc15Stop Farming Arrow|r")
+		else
+			SetBtnColors(f.btnArrow, 0.07, 0.22, 0.15, 0.20, 0.72, 0.45, 0.10, 0.30, 0.20)
+			f.btnArrow.fs:SetText("|cffecfdf5Start Farming Arrow|r")
+		end
+
+		-- Mode choice row (clean 2-way toggle only when zone has Turbo!)
+		if hasTurbo then
+			f.btnModeFull:Show()
+			f.btnModeTurbo:Show()
+			f.routeSubInfo:Hide()
+			if isTurbo then
+				SetBtnColors(f.btnModeFull, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeFull.fs:SetText("|cff9ca3afFull 100%|r")
+				SetBtnColors(f.btnModeTurbo, 0.22, 0.16, 0.04, 0.86, 0.64, 0.16, 0.29, 0.21, 0.06)
+				f.btnModeTurbo.fs:SetText("|cfffacc15Turbo +15%|r")
+			else
+				SetBtnColors(f.btnModeFull, 0.06, 0.17, 0.23, 0.20, 0.68, 0.84, 0.09, 0.23, 0.30)
+				f.btnModeFull.fs:SetText("|cff38bdf8Full 100%|r")
+				SetBtnColors(f.btnModeTurbo, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
+				f.btnModeTurbo.fs:SetText("|cff9ca3afTurbo +15%|r")
+			end
+			f.btnFlip:SetWidth(43)
+			f.btnFlip.fs:SetText(isRev and "CCW" or "CW")
+		else
+			f.btnModeFull:Hide()
+			f.btnModeTurbo:Hide()
+			f.routeSubInfo:Show()
+			f.routeSubInfo:SetText(format("|cff94a3b8%d pts · %.1f nodes/min|r", #activeRoute.pts, activeRoute.opm))
+			f.btnFlip:SetWidth(58)
+			f.btnFlip.fs:SetText(isRev and "Dir: CCW" or "Dir: CW")
+		end
+
+		-- Optional Live Session telemetry strip (only appears once farming starts)
+		local st = PathfinderOreRoutes.GetLiveStats and PathfinderOreRoutes:GetLiveStats()
+		local cardH = 86
+		if st and (st.ores > 0 or st.active) then
+			cardH = 104
+			if st.ores > 0 then
+				f.btnStats.fs:SetText(format("|cff4ade80%d ores|r  ·  |cfffacc15~%d/hr|r  |cff94a3b8(Laps: %d)|r", st.ores, st.perHr, st.laps))
+			else
+				f.btnStats.fs:SetText(format("|cff94a3b8Farming active · Laps: %d · click for stats|r", st.laps))
+			end
+			f.btnStats:Show()
+		else
+			f.btnStats:Hide()
+		end
+
+		f.routeCard:SetHeight(cardH)
+		f.routeCard:ClearAllPoints()
+		f.routeCard:SetPoint("TOPLEFT", f, "TOPLEFT", 10, y)
+		f.routeCard:Show()
+		y = y - cardH - 10
+	else
+		f.routeCard:Hide()
+	end
+
+	-- 3) Ores Section Header + quiet Show All / This Zone toggle
+	f.oresHeader:ClearAllPoints()
+	f.oresHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 11, y - 3)
+	f.btnZoneToggle:ClearAllPoints()
+	f.btnZoneToggle:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, y)
+	if cfg.zoneOnlyMenu then
+		f.oresHeader:SetText("|cff94a3b8ORES IN ZONE|r")
+		SetBtnColors(f.btnZoneToggle, 0.08, 0.09, 0.12, 0.18, 0.20, 0.26, 0.14, 0.16, 0.21)
+		f.btnZoneToggle.fs:SetText("|cff94a3b8Show All|r")
+	else
+		f.oresHeader:SetText("|cff94a3b8ALL ORES|r")
+		SetBtnColors(f.btnZoneToggle, 0.16, 0.13, 0.05, 0.62, 0.48, 0.16, 0.22, 0.18, 0.07)
+		f.btnZoneToggle.fs:SetText("|cfffacc15This Zone|r")
+	end
+	y = y - 22
+
+	-- 4) Expansion Quick Presets (ONLY shown when expanded to Show All!)
+	if not cfg.zoneOnlyMenu then
+		f.presetHost:ClearAllPoints()
+		f.presetHost:SetPoint("TOPLEFT", f, "TOPLEFT", 10, y)
+		f.presetHost:Show()
+		y = y - 24
+	else
+		f.presetHost:Hide()
+	end
+
+	-- 5) 2-Column Ore Cards
+	f.gridHost:ClearAllPoints()
+	f.gridHost:SetPoint("TOPLEFT", f, "TOPLEFT", 10, y)
+
 	local shown = 0
 	for i, cat in ipairs(ORE_CATEGORIES) do
-		local row = oreMenuFrame.oreRows[i]
+		local row = f.oreRows[i]
 		local cnt = zCounts[cat.key] or 0
 		if cfg.zoneOnlyMenu and cnt == 0 then
 			row:Hide()
@@ -860,72 +1056,127 @@ function PathfinderOreVeins:RefreshOreMenu()
 			local colIdx = (shown - 1) % 2
 			local rowIdx = floor((shown - 1) / 2)
 			row:ClearAllPoints()
-			row:SetPoint("TOPLEFT", oreMenuFrame.gridHost, "TOPLEFT", colIdx * 116, -rowIdx * 23)
+			row:SetPoint("TOPLEFT", f.gridHost, "TOPLEFT", colIdx * 121, -rowIdx * 28)
 			row.icon:SetTexture(ResolveOreIcon(cat))
 
 			local on = cfg.selected[cat.key] == true
 			if on then
-				row._bg = cnt > 0 and { 0.11, 0.15, 0.12 } or { 0.09, 0.11, 0.10 }
-				row:SetBackdropColor(row._bg[1], row._bg[2], row._bg[3], 0.98)
-				row:SetBackdropBorderColor(cnt > 0 and 0.24 or 0.18, cnt > 0 and 0.56 or 0.34, cnt > 0 and 0.32 or 0.22, 1)
-				row.chk:SetVertexColor(0.25, 0.90, 0.45, 1)
+				local bg = cnt > 0 and { 0.09, 0.13, 0.11 } or { 0.08, 0.10, 0.10 }
+				row._bg = bg
+				row:SetBackdropColor(bg[1], bg[2], bg[3], 0.98)
+				row:SetBackdropBorderColor(cnt > 0 and 0.20 or 0.16, cnt > 0 and 0.50 or 0.30, cnt > 0 and 0.28 or 0.20, 1)
+				row.chk:SetVertexColor(0.26, 0.90, 0.48, 1)
 				row.icon:SetDesaturated(false)
 				row.icon:SetAlpha(cnt > 0 and 1.0 or 0.65)
 			else
-				row._bg = { 0.07, 0.07, 0.09 }
-				row:SetBackdropColor(0.07, 0.07, 0.09, 0.92)
-				row:SetBackdropBorderColor(0.16, 0.17, 0.21, 1)
-				row.chk:SetVertexColor(0.26, 0.26, 0.30, 0.6)
+				row._bg = { 0.07, 0.075, 0.095 }
+				row:SetBackdropColor(0.07, 0.075, 0.095, 0.94)
+				row:SetBackdropBorderColor(0.15, 0.16, 0.20, 1)
+				row.chk:SetVertexColor(0.24, 0.25, 0.30, 0.55)
 				row.icon:SetDesaturated(true)
-				row.icon:SetAlpha(0.45)
+				row.icon:SetAlpha(0.42)
 			end
 
+			row.label:SetText(cat.label)
 			if cnt > 0 then
-				row.label:SetText(format("%s |cfffacc15(%d)|r", cat.label, cnt))
-				row.label:SetTextColor(on and 0.96 or 0.68, on and 0.96 or 0.68, on and 0.98 or 0.72)
+				row.label:SetTextColor(on and 0.95 or 0.62, on and 0.96 or 0.64, on and 0.98 or 0.70)
+				row.count:SetText(tostring(cnt))
+				row.count:SetTextColor(on and 0.98 or 0.58, on and 0.80 or 0.52, on and 0.22 or 0.24)
 			else
-				row.label:SetText(cat.label)
-				row.label:SetTextColor(on and 0.58 or 0.42, on and 0.58 or 0.42, on and 0.62 or 0.46)
+				row.label:SetTextColor(on and 0.58 or 0.40, on and 0.60 or 0.42, on and 0.66 or 0.46)
+				row.count:SetText("")
 			end
 			row:Show()
 		end
 	end
 
-	local numRows = max(1, floor((shown + 1) / 2))
-	local gridH = numRows * 23
-	oreMenuFrame.gridHost:SetHeight(gridH)
-	oreMenuFrame:SetHeight(110 + gridH + 20)
+	local gridH
 	if shown == 0 then
-		oreMenuFrame.emptyMsg:Show()
+		gridH = 26
+		f.emptyMsg:Show()
 	else
-		oreMenuFrame.emptyMsg:Hide()
+		local numRows = floor((shown + 1) / 2)
+		gridH = numRows * 28 - 4
+		f.emptyMsg:Hide()
 	end
+	f.gridHost:SetHeight(gridH)
+	f:SetHeight((-y) + gridH + 10)
+	SyncOreMenuLevels()
 end
 
 local function CreateOreMenu()
 	if oreMenuFrame or not WorldMapScrollFrame then return oreMenuFrame end
 
 	local f = CreateFrame("Frame", "PathfinderOreFilterMenu", WorldMapScrollFrame)
-	f:SetWidth(246)
-	f:SetHeight(310)
+	f:SetWidth(256)
+	f:SetHeight(200)
 	f:SetFrameStrata("FULLSCREEN_DIALOG")
 	f:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
 	f:EnableMouse(true)
-	StyleObsidian(f, 0.05, 0.05, 0.07, 0.97, 0.28, 0.26, 0.20)
+	StyleObsidian(f, 0.05, 0.055, 0.075, 0.98, 0.20, 0.22, 0.28)
+	f.settingsOpen = false
+	f.allChildBtns = {}
 
-	-- Header
+	local function RegBtn(b)
+		tinsert(f.allChildBtns, b)
+		return b
+	end
+
+	-- Subtle 2px Obsidian top accent bar
+	local topAccent = f:CreateTexture(nil, "OVERLAY")
+	topAccent:SetHeight(2)
+	topAccent:SetPoint("TOPLEFT", 1, -1)
+	topAccent:SetPoint("TOPRIGHT", -1, -1)
+	topAccent:SetTexture("Interface\\Buttons\\WHITE8X8")
+	topAccent:SetVertexColor(0.86, 0.66, 0.18, 0.95)
+	f.topAccent = topAccent
+
+	-- Header Bar (34px)
+	local hdrIcon = f:CreateTexture(nil, "ARTWORK")
+	hdrIcon:SetSize(15, 15)
+	hdrIcon:SetPoint("TOPLEFT", 10, -10)
+	hdrIcon:SetTexture(PICKAXE_ICON)
+	hdrIcon:SetTexCoord(0, 1, 0, 1)
+
 	local title = f:CreateFontString(nil, "OVERLAY")
-	title:SetFont(FONT_PATH, 11, "OUTLINE")
-	title:SetPoint("TOPLEFT", 9, -8)
-	title:SetText("|cfffacc15Ore Veins|r |cff888894Filter|r")
+	title:SetFont(FONT_PATH, 11.5, "")
+	title:SetPoint("LEFT", hdrIcon, "RIGHT", 6, 0)
+	title:SetTextColor(0.95, 0.96, 0.98)
+	title:SetText("Mining")
 
-	local closeBtn = CreateSmallBtn(f, 18, 18, "x")
-	closeBtn:SetPoint("TOPRIGHT", -6, -6)
+	local closeBtn = RegBtn(CreateSmallBtn(f, 20, 20, "x", 10.5))
+	closeBtn:SetPoint("TOPRIGHT", -10, -8)
+	SetBtnColors(closeBtn, 0.09, 0.10, 0.13, 0.19, 0.21, 0.26, 0.28, 0.11, 0.13)
+	closeBtn.fs:SetTextColor(0.72, 0.75, 0.82)
 	closeBtn:SetScript("OnClick", function() f:Hide() end)
 
-	-- Row 1: Master ON/OFF, Minimap ON/OFF, Zone Only
-	local btnMaster = CreateSmallBtn(f, 74, 20, "Ores: ON")
-	btnMaster:SetPoint("TOPLEFT", 8, -28)
+	local btnSettings = RegBtn(CreateSmallBtn(f, 20, 20, ""))
+	btnSettings:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0)
+	local gearTex = btnSettings:CreateTexture(nil, "ARTWORK")
+	gearTex:SetSize(13, 13)
+	gearTex:SetPoint("CENTER", 0, 0)
+	gearTex:SetTexture(SETTINGS_ICON)
+	gearTex:SetVertexColor(0.68, 0.72, 0.80, 0.95)
+	btnSettings.icon = gearTex
+	btnSettings._tipTitle = "Display Settings"
+	btnSettings._tipLines = { "Minimap pins, style, opacity & minimap route line" }
+	btnSettings:SetScript("OnClick", function()
+		f.settingsOpen = not f.settingsOpen
+		PathfinderOreVeins:RefreshOreMenu()
+	end)
+	f.btnSettings = btnSettings
+
+	local btnMaster = RegBtn(CreateSmallBtn(f, 48, 20, ""))
+	btnMaster:SetPoint("RIGHT", btnSettings, "LEFT", -4, 0)
+	local mDot = btnMaster:CreateTexture(nil, "ARTWORK")
+	mDot:SetSize(5, 5)
+	mDot:SetPoint("LEFT", 8, 0)
+	mDot:SetTexture("Interface\\Buttons\\WHITE8X8")
+	btnMaster.dot = mDot
+	btnMaster.fs:ClearAllPoints()
+	btnMaster.fs:SetPoint("LEFT", mDot, "RIGHT", 5, 0)
+	btnMaster._tipTitle = "Ore Pins Master Toggle"
+	btnMaster._tipLines = { "Turn all ore icons ON or OFF on the map" }
 	btnMaster:SetScript("OnClick", function()
 		local cfg = GetConfig()
 		if not cfg then return end
@@ -934,48 +1185,249 @@ local function CreateOreMenu()
 	end)
 	f.btnMaster = btnMaster
 
-	local btnMini = CreateSmallBtn(f, 82, 20, "Mini: Fade")
-	btnMini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	btnMini:SetPoint("LEFT", btnMaster, "RIGHT", 4, 0)
-	btnMini:SetScript("OnClick", function(_, mouseBtn)
+	local hdrLine = f:CreateTexture(nil, "ARTWORK")
+	hdrLine:SetHeight(1)
+	hdrLine:SetPoint("TOPLEFT", 10, -35)
+	hdrLine:SetPoint("TOPRIGHT", -10, -35)
+	hdrLine:SetTexture("Interface\\Buttons\\WHITE8X8")
+	hdrLine:SetVertexColor(0.16, 0.18, 0.24, 1)
+
+	-- 1) Collapsible Settings Drawer (hidden by default!)
+	local settingsCard = CreateFrame("Frame", nil, f)
+	settingsCard:SetSize(236, 104)
+	StyleObsidian(settingsCard, 0.075, 0.082, 0.105, 0.98, 0.24, 0.22, 0.18)
+	settingsCard:Hide()
+	f.settingsCard = settingsCard
+
+	local function AddSettingLabel(text, yOff)
+		local lbl = settingsCard:CreateFontString(nil, "OVERLAY")
+		lbl:SetFont(FONT_PATH, 9.5, "")
+		lbl:SetPoint("TOPLEFT", 9, yOff)
+		lbl:SetTextColor(0.76, 0.80, 0.86)
+		lbl:SetText(text)
+		return lbl
+	end
+
+	AddSettingLabel("Minimap Pins", -11)
+	local btnMini = RegBtn(CreateSmallBtn(settingsCard, 48, 18, "ON", 9.5))
+	btnMini:SetPoint("TOPRIGHT", -8, -8)
+	btnMini:SetScript("OnClick", function()
 		local cfg = GetConfig()
 		if not cfg then return end
-		if mouseBtn == "RightButton" then
-			local cur = cfg.miniStyle or "fade"
-			cfg.miniStyle = (cur == "fade") and "rings" or ((cur == "rings") and "icons" or "fade")
-			cfg.minimap = true
-		else
-			cfg.minimap = not cfg.minimap
-		end
+		cfg.minimap = not cfg.minimap
 		PathfinderOreVeins:RefreshAll(true)
 	end)
 	f.btnMini = btnMini
 
-	local btnZoneOnly = CreateSmallBtn(f, 66, 20, "Zone Only")
-	btnZoneOnly:SetPoint("LEFT", btnMini, "RIGHT", 4, 0)
-	btnZoneOnly:SetScript("OnClick", function()
+	AddSettingLabel("Pin Style", -35)
+	local btnStyleRings = RegBtn(CreateSmallBtn(settingsCard, 42, 18, "Rings", 9))
+	btnStyleRings:SetPoint("TOPRIGHT", -8, -32)
+	btnStyleRings._tipTitle = "Hollow Rings"
+	btnStyleRings._tipLines = { "Shows hollow rings so Blizzard's yellow mining dot pops in the center" }
+	btnStyleRings:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniStyle = "rings"
+		cfg.minimap = true
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+	f.btnStyleRings = btnStyleRings
+
+	local btnStyleIcons = RegBtn(CreateSmallBtn(settingsCard, 42, 18, "Icons", 9))
+	btnStyleIcons:SetPoint("RIGHT", btnStyleRings, "LEFT", -1, 0)
+	btnStyleIcons._tipTitle = "Translucent Icons"
+	btnStyleIcons._tipLines = { "Always show translucent ore icons at your chosen opacity" }
+	btnStyleIcons:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniStyle = "icons"
+		cfg.minimap = true
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+	f.btnStyleIcons = btnStyleIcons
+
+	local btnStyleFade = RegBtn(CreateSmallBtn(settingsCard, 42, 18, "Fade", 9))
+	btnStyleFade:SetPoint("RIGHT", btnStyleIcons, "LEFT", -1, 0)
+	btnStyleFade._tipTitle = "Auto-Fade Near Dot"
+	btnStyleFade._tipLines = { "Fades ore icons out as you get close so Blizzard's yellow dot stays 100% clear" }
+	btnStyleFade:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniStyle = "fade"
+		cfg.minimap = true
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+	f.btnStyleFade = btnStyleFade
+
+	AddSettingLabel("Pin Opacity", -59)
+	local btnAlphaUp = RegBtn(CreateSmallBtn(settingsCard, 20, 18, "+", 10))
+	btnAlphaUp:SetPoint("TOPRIGHT", -8, -56)
+	btnAlphaUp:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniAlpha = min(1.00, floor(((cfg.miniAlpha or 0.70) + 0.10) * 100 + 0.5) / 100)
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+
+	local alphaVal = settingsCard:CreateFontString(nil, "OVERLAY")
+	alphaVal:SetFont(FONT_PATH, 9.5, "")
+	alphaVal:SetWidth(34)
+	alphaVal:SetJustifyH("CENTER")
+	alphaVal:SetPoint("RIGHT", btnAlphaUp, "LEFT", -2, 0)
+	alphaVal:SetTextColor(0.95, 0.96, 0.98)
+	alphaVal:SetText("70%")
+	f.alphaVal = alphaVal
+
+	local btnAlphaDown = RegBtn(CreateSmallBtn(settingsCard, 20, 18, "-", 10))
+	btnAlphaDown:SetPoint("RIGHT", alphaVal, "LEFT", -2, 0)
+	btnAlphaDown:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniAlpha = max(0.10, floor(((cfg.miniAlpha or 0.70) - 0.10) * 100 + 0.5) / 100)
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+
+	AddSettingLabel("Minimap Route Line", -83)
+	local btnMiniRoute = RegBtn(CreateSmallBtn(settingsCard, 48, 18, "ON", 9.5))
+	btnMiniRoute:SetPoint("TOPRIGHT", -8, -80)
+	btnMiniRoute:SetScript("OnClick", function()
+		if not PathfinderOreRoutes then return end
+		local rcfg = PathfinderOreRoutes.GetConfig and PathfinderOreRoutes.GetConfig()
+		if not rcfg then return end
+		rcfg.minimap = not rcfg.minimap
+		PathfinderOreRoutes:RefreshAll(true)
+	end)
+	f.btnMiniRoute = btnMiniRoute
+
+	-- 2) Farm Route Card (recessed Obsidian card with 1 clear primary CTA)
+	local routeCard = CreateFrame("Frame", nil, f)
+	routeCard:SetSize(236, 86)
+	StyleObsidian(routeCard, 0.075, 0.082, 0.105, 0.96, 0.16, 0.42, 0.54)
+	routeCard:Hide()
+	f.routeCard = routeCard
+
+	local routeTitle = routeCard:CreateFontString(nil, "OVERLAY")
+	routeTitle:SetFont(FONT_PATH, 9, "")
+	routeTitle:SetPoint("TOPLEFT", 9, -9)
+	routeTitle:SetText("|cff94a3b8FARM ROUTE|r")
+	f.routeTitle = routeTitle
+
+	local btnRouteLine = RegBtn(CreateSmallBtn(routeCard, 56, 17, "Line: ON", 9))
+	btnRouteLine:SetPoint("TOPRIGHT", -9, -6)
+	btnRouteLine._tipTitle = "Show / Hide Route Line"
+	btnRouteLine._tipLines = { "Toggles the glowing farm loop line on your World Map & Minimap" }
+	btnRouteLine:SetScript("OnClick", function()
+		if not PathfinderOreRoutes then return end
+		local rcfg = PathfinderOreRoutes.GetConfig and PathfinderOreRoutes.GetConfig()
+		if not rcfg then return end
+		rcfg.enabled = not rcfg.enabled
+		PathfinderOreRoutes:RefreshAll(true)
+	end)
+	f.btnRouteLine = btnRouteLine
+
+	local btnArrow = RegBtn(CreateSmallBtn(routeCard, 218, 26, "Start Farming Arrow", 10.5))
+	btnArrow:SetPoint("TOPLEFT", 9, -27)
+	btnArrow._tipTitle = "Autopilot Farming Arrow"
+	btnArrow._tipLines = { "Points your TomTom arrow around the loop automatically (infinite laps!)" }
+	btnArrow:SetScript("OnClick", function()
+		if not PathfinderOreRoutes then return end
+		if PathfinderOreRoutes:IsArrowActive() then
+			PathfinderOreRoutes:StopLoopArrow()
+		else
+			local curMap = QuestieCompat and QuestieCompat.GetCurrentUiMapID and QuestieCompat.GetCurrentUiMapID()
+			PathfinderOreRoutes:StartLoopArrow(curMap)
+		end
+	end)
+	f.btnArrow = btnArrow
+
+	local btnModeFull = RegBtn(CreateSmallBtn(routeCard, 84, 20, "Full 100%", 9.5))
+	btnModeFull:SetPoint("TOPLEFT", 9, -58)
+	btnModeFull._tipTitle = "Full 100% Coverage (Cyan)"
+	btnModeFull._tipLines = { "Covers every single ore spawn in the zone — best when farming solo" }
+	btnModeFull:SetScript("OnClick", function()
+		if PathfinderOreRoutes and PathfinderOreRoutes.ToggleMode then
+			PathfinderOreRoutes:ToggleMode(false)
+		end
+	end)
+	f.btnModeFull = btnModeFull
+
+	local btnModeTurbo = RegBtn(CreateSmallBtn(routeCard, 86, 20, "Turbo +15%", 9.5))
+	btnModeTurbo:SetPoint("LEFT", btnModeFull, "RIGHT", 1, 0)
+	btnModeTurbo._tipTitle = "Turbo Max-Yield (Gold)"
+	btnModeTurbo._tipLines = { "Skips slow low-density cliff wings for +15% faster ores/hr!" }
+	btnModeTurbo:SetScript("OnClick", function()
+		if PathfinderOreRoutes and PathfinderOreRoutes.ToggleMode then
+			PathfinderOreRoutes:ToggleMode(true)
+		end
+	end)
+	f.btnModeTurbo = btnModeTurbo
+
+	local routeSubInfo = routeCard:CreateFontString(nil, "OVERLAY")
+	routeSubInfo:SetFont(FONT_PATH, 9, "")
+	routeSubInfo:SetPoint("TOPLEFT", 9, -63)
+	routeSubInfo:SetText("")
+	routeSubInfo:Hide()
+	f.routeSubInfo = routeSubInfo
+
+	local btnFlip = RegBtn(CreateSmallBtn(routeCard, 43, 20, "CW", 9.5))
+	btnFlip:SetPoint("TOPRIGHT", -9, -58)
+	btnFlip._tipTitle = "Reverse Direction"
+	btnFlip._tipLines = { "Switch loop direction between Clockwise (CW) and Counter-Clockwise (CCW)" }
+	btnFlip:SetScript("OnClick", function()
+		if PathfinderOreRoutes then PathfinderOreRoutes:FlipDirection() end
+	end)
+	f.btnFlip = btnFlip
+
+	local btnStats = RegBtn(CreateSmallBtn(routeCard, 218, 17, "", 9))
+	btnStats:SetPoint("TOPLEFT", 9, -82)
+	SetBtnColors(btnStats, 0.06, 0.07, 0.09, 0.14, 0.16, 0.21, 0.11, 0.13, 0.18)
+	btnStats._tipTitle = "Live Farming Stats"
+	btnStats._tipLines = { "Click to print your Cobalt / Saronite / Titanium breakdown to chat" }
+	btnStats:SetScript("OnClick", function()
+		if PathfinderOreRoutes and PathfinderOreRoutes.PrintStats then
+			PathfinderOreRoutes:PrintStats()
+		end
+	end)
+	btnStats:Hide()
+	f.btnStats = btnStats
+
+	-- 3) Ores Section Header + quiet Show All toggle
+	local oresHeader = f:CreateFontString(nil, "OVERLAY")
+	oresHeader:SetFont(FONT_PATH, 9, "")
+	oresHeader:SetText("|cff94a3b8ORES IN ZONE|r")
+	f.oresHeader = oresHeader
+
+	local btnZoneToggle = RegBtn(CreateSmallBtn(f, 62, 17, "Show All", 9))
+	btnZoneToggle._tipTitle = "Filter Ore List"
+	btnZoneToggle._tipLines = { "Switch between only ores in this zone or the full Classic/TBC/WotLK ore list" }
+	btnZoneToggle:SetScript("OnClick", function()
 		local cfg = GetConfig()
 		if not cfg then return end
 		cfg.zoneOnlyMenu = not cfg.zoneOnlyMenu
 		PathfinderOreVeins:RefreshOreMenu()
 	end)
-	f.btnZoneOnly = btnZoneOnly
+	f.btnZoneToggle = btnZoneToggle
 
-	-- Row 2: Expansion Quick Presets (All | None | WotLK | TBC | Classic)
+	-- 4) Expansion Quick Presets (hidden unless Show All is active!)
+	local presetHost = CreateFrame("Frame", nil, f)
+	presetHost:SetSize(236, 20)
+	presetHost:Hide()
+	f.presetHost = presetHost
+
 	local presets = {
-		{ label = "All",     mode = "all",     w = 34 },
-		{ label = "None",    mode = "none",    w = 40 },
-		{ label = "WotLK",   mode = "wotlk",   w = 48 },
-		{ label = "TBC",     mode = "tbc",     w = 38 },
+		{ label = "All",     mode = "all",     w = 36 },
+		{ label = "WotLK",   mode = "wotlk",   w = 50 },
+		{ label = "TBC",     mode = "tbc",     w = 40 },
 		{ label = "Classic", mode = "classic", w = 52 },
+		{ label = "None",    mode = "none",    w = 42 },
 	}
 	local prevBtn = nil
 	f.presetBtns = {}
 	for _, p in ipairs(presets) do
-		local pb = CreateSmallBtn(f, p.w, 19, p.label)
+		local pb = CreateSmallBtn(presetHost, p.w, 19, p.label, 9.5)
 		tinsert(f.presetBtns, pb)
 		if not prevBtn then
-			pb:SetPoint("TOPLEFT", 8, -53)
+			pb:SetPoint("TOPLEFT", presetHost, "TOPLEFT", 0, 0)
 		else
 			pb:SetPoint("LEFT", prevBtn, "RIGHT", 4, 0)
 		end
@@ -997,62 +1449,16 @@ local function CreateOreMenu()
 		prevBtn = pb
 	end
 
-	-- Row 3: Minimap Opacity (- / % / +) + CloseFade toggle
-	local alphaLbl = f:CreateFontString(nil, "OVERLAY")
-	alphaLbl:SetFont(FONT_PATH, 9.5, "")
-	alphaLbl:SetPoint("TOPLEFT", 9, -81)
-	alphaLbl:SetTextColor(0.72, 0.76, 0.82)
-	alphaLbl:SetText("Opacity:")
-
-	local btnAlphaDown = CreateSmallBtn(f, 18, 18, "-")
-	btnAlphaDown:SetPoint("LEFT", alphaLbl, "RIGHT", 4, 0)
-	btnAlphaDown:SetScript("OnClick", function()
-		local cfg = GetConfig()
-		if not cfg then return end
-		cfg.miniAlpha = max(0.10, floor(((cfg.miniAlpha or 0.55) - 0.10) * 100 + 0.5) / 100)
-		PathfinderOreVeins:RefreshAll(true)
-	end)
-
-	local alphaVal = f:CreateFontString(nil, "OVERLAY")
-	alphaVal:SetFont(FONT_PATH, 9.5, "")
-	alphaVal:SetWidth(30)
-	alphaVal:SetJustifyH("CENTER")
-	alphaVal:SetPoint("LEFT", btnAlphaDown, "RIGHT", 2, 0)
-	alphaVal:SetTextColor(0.95, 0.96, 0.98)
-	alphaVal:SetText("55%")
-	f.alphaVal = alphaVal
-
-	local btnAlphaUp = CreateSmallBtn(f, 18, 18, "+")
-	btnAlphaUp:SetPoint("LEFT", alphaVal, "RIGHT", 2, 0)
-	btnAlphaUp:SetScript("OnClick", function()
-		local cfg = GetConfig()
-		if not cfg then return end
-		cfg.miniAlpha = min(1.00, floor(((cfg.miniAlpha or 0.55) + 0.10) * 100 + 0.5) / 100)
-		PathfinderOreVeins:RefreshAll(true)
-	end)
-
-	local btnAutoFade = CreateSmallBtn(f, 94, 18, "CloseFade: ON")
-	btnAutoFade:SetPoint("TOPRIGHT", -8, -77)
-	btnAutoFade:SetScript("OnClick", function()
-		local cfg = GetConfig()
-		if not cfg then return end
-		cfg.miniStyle = (cfg.miniStyle == "fade") and "icons" or "fade"
-		cfg.minimap = true
-		PathfinderOreVeins:RefreshAll(true)
-	end)
-	f.btnAutoFade = btnAutoFade
-
-	-- 2-Column Per-Ore Checkbox Grid
+	-- 5) 2-Column Ore Cards
 	local gridHost = CreateFrame("Frame", nil, f)
-	gridHost:SetPoint("TOPLEFT", 8, -103)
-	gridHost:SetWidth(230)
-	gridHost:SetHeight(210)
+	gridHost:SetWidth(236)
+	gridHost:SetHeight(60)
 	f.gridHost = gridHost
 
 	local emptyMsg = gridHost:CreateFontString(nil, "OVERLAY")
-	emptyMsg:SetFont(FONT_PATH, 10, "")
+	emptyMsg:SetFont(FONT_PATH, 9.5, "")
 	emptyMsg:SetPoint("CENTER", 0, 0)
-	emptyMsg:SetTextColor(0.55, 0.55, 0.62)
+	emptyMsg:SetTextColor(0.55, 0.58, 0.65)
 	emptyMsg:SetText("No ore veins in this zone.")
 	emptyMsg:Hide()
 	f.emptyMsg = emptyMsg
@@ -1060,26 +1466,32 @@ local function CreateOreMenu()
 	f.oreRows = {}
 	for i, cat in ipairs(ORE_CATEGORIES) do
 		local row = CreateFrame("Button", nil, gridHost)
-		row:SetSize(113, 21)
+		row:SetSize(115, 24)
 		row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		StyleObsidian(row, 0.08, 0.09, 0.11, 0.96, 0.18, 0.20, 0.24)
 
 		local chk = row:CreateTexture(nil, "ARTWORK")
-		chk:SetSize(4, 15)
+		chk:SetSize(3, 16)
 		chk:SetPoint("LEFT", 3, 0)
 		chk:SetTexture("Interface\\Buttons\\WHITE8X8")
 		row.chk = chk
 
 		local icon = row:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(15, 15)
-		icon:SetPoint("LEFT", chk, "RIGHT", 4, 0)
+		icon:SetSize(16, 16)
+		icon:SetPoint("LEFT", chk, "RIGHT", 5, 0)
 		icon:SetTexCoord(0, 1, 0, 1)
 		row.icon = icon
 
+		local count = row:CreateFontString(nil, "OVERLAY")
+		count:SetFont(FONT_PATH, 9.5, "")
+		count:SetPoint("RIGHT", -6, 0)
+		count:SetJustifyH("RIGHT")
+		row.count = count
+
 		local lbl = row:CreateFontString(nil, "OVERLAY")
-		lbl:SetFont(FONT_PATH, 9.5, "")
-		lbl:SetPoint("LEFT", icon, "RIGHT", 4, 0)
-		lbl:SetPoint("RIGHT", -3, 0)
+		lbl:SetFont(FONT_PATH, 10, "")
+		lbl:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+		lbl:SetPoint("RIGHT", count, "LEFT", -3, 0)
 		lbl:SetJustifyH("LEFT")
 		row.label = lbl
 
@@ -1087,7 +1499,6 @@ local function CreateOreMenu()
 			local cfg = GetConfig()
 			if not cfg then return end
 			if mouseBtn == "RightButton" then
-				-- Right-Click solos ONLY this ore!
 				for _, c2 in ipairs(ORE_CATEGORIES) do
 					cfg.selected[c2.key] = (c2.key == cat.key)
 				end
@@ -1099,13 +1510,13 @@ local function CreateOreMenu()
 			PathfinderOreVeins:RefreshAll(true)
 		end)
 		row:SetScript("OnEnter", function(self)
-			self:SetBackdropColor(0.16, 0.18, 0.22, 1)
+			self:SetBackdropColor(0.15, 0.17, 0.22, 1)
 			local tip = WorldMapTooltip or GameTooltip
 			if tip then
 				tip:SetOwner(self, "ANCHOR_LEFT")
 				tip:SetText(cat.label .. " Ore", 1, 0.85, 0.2)
 				tip:AddLine(format("Mining Skill: %d+", cat.skill), 0.72, 0.88, 1.0)
-				tip:AddLine("Left-Click: Toggle ON/OFF", 0.4, 1.0, 0.5)
+				tip:AddLine("Left-Click: Toggle ON / OFF", 0.4, 1.0, 0.5)
 				tip:AddLine("Right-Click: Show ONLY " .. cat.label, 0.4, 0.85, 1.0)
 				tip:Show()
 			end
@@ -1114,53 +1525,15 @@ local function CreateOreMenu()
 			if self._bg then
 				self:SetBackdropColor(self._bg[1], self._bg[2], self._bg[3], 0.96)
 			end
-			if WorldMapTooltip and WorldMapTooltip:GetOwner() == self then WorldMapTooltip:Hide() end
-			if GameTooltip and GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+			HideMapTip(self)
 		end)
 
 		f.oreRows[i] = row
 	end
 
-	local hint = f:CreateFontString(nil, "OVERLAY")
-	hint:SetFont(FONT_PATH, 9, "")
-	hint:SetPoint("BOTTOMLEFT", 8, 5)
-	hint:SetText("|cff71717aLeft: Toggle  •  Right: Solo ore|r")
-
 	f:Hide()
-	f.allChildBtns = {}
-	tinsert(f.allChildBtns, closeBtn)
-	tinsert(f.allChildBtns, btnMaster)
-	tinsert(f.allChildBtns, btnMini)
-	tinsert(f.allChildBtns, btnZoneOnly)
-	tinsert(f.allChildBtns, btnAlphaDown)
-	tinsert(f.allChildBtns, btnAlphaUp)
-	tinsert(f.allChildBtns, btnAutoFade)
-	f.presetBtns = f.presetBtns or {}
 	oreMenuFrame = f
 	return f
-end
-
-local function SyncOreMenuLevels()
-	if not oreMenuFrame then return end
-	local base = oreMenuFrame:GetFrameLevel() or 120
-	if oreMenuFrame.gridHost then
-		oreMenuFrame.gridHost:SetFrameLevel(base + 1)
-	end
-	if oreMenuFrame.allChildBtns then
-		for i = 1, #oreMenuFrame.allChildBtns do
-			oreMenuFrame.allChildBtns[i]:SetFrameLevel(base + 2)
-		end
-	end
-	if oreMenuFrame.presetBtns then
-		for i = 1, #oreMenuFrame.presetBtns do
-			oreMenuFrame.presetBtns[i]:SetFrameLevel(base + 2)
-		end
-	end
-	if oreMenuFrame.oreRows then
-		for i = 1, #oreMenuFrame.oreRows do
-			oreMenuFrame.oreRows[i]:SetFrameLevel(base + 3)
-		end
-	end
 end
 
 local function PositionMapToggleButton()
