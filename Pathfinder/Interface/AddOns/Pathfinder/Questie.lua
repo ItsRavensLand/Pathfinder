@@ -22,23 +22,43 @@ local function PathfinderOnSlash(input)
     input = string.trim(input or "", " ")
     local cmd = string.lower(input)
 
-    if cmd == "" or cmd == "quest" then
-        QuestieSlash.HandleCommands("")
+    if cmd == "" then
+        if PathfinderHub and PathfinderHub.Toggle then
+            PathfinderHub:Toggle()
+        else
+            QuestieSlash.HandleCommands("")
+        end
+        return
+    elseif cmd == "quest" or cmd == "quests" then
+        if PathfinderHub and PathfinderHub.Open then
+            PathfinderHub:Open("quests")
+        else
+            QuestieSlash.HandleCommands("")
+        end
         return
     elseif cmd == "map" then
-        if SlashCmdList and SlashCmdList["Leatrix_Maps"] then
+        if PathfinderHub and PathfinderHub.Open then
+            PathfinderHub:Open("map")
+        elseif SlashCmdList and SlashCmdList["Leatrix_Maps"] then
             SlashCmdList["Leatrix_Maps"]("")
         else
             print("|cff00ff00[Pathfinder]|r Map settings are not ready yet.")
         end
         return
     elseif cmd == "arrow" then
-        if TomTom and TomTom.OpenConfig then
+        if PathfinderHub and PathfinderHub.Open then
+            PathfinderHub:Open("arrow")
+        elseif TomTom and TomTom.OpenConfig then
             TomTom:OpenConfig()
         elseif SlashCmdList and SlashCmdList["TOMTOM"] then
             SlashCmdList["TOMTOM"]("")
         else
             print("|cff00ff00[Pathfinder]|r Waypoint arrow settings are not ready yet.")
+        end
+        return
+    elseif cmd == "ores" or cmd == "ore menu" then
+        if PathfinderHub and PathfinderHub.Open then
+            PathfinderHub:Open("ores")
         end
         return
     elseif cmd == "ore" or cmd == "mine" or cmd == "mining" or string.sub(cmd, 1, 4) == "ore " or string.sub(cmd, 1, 5) == "mine " then
@@ -51,10 +71,9 @@ local function PathfinderOnSlash(input)
         return
     elseif cmd == "help" or cmd == "?" then
         print("|cff00ff00[Pathfinder]|r Commands:")
-        print("  |cffffff00/pf|r or |cffffff00/pf quest|r - Open Quest settings")
-        print("  |cffffff00/pf map|r - Open Leatrix Maps settings")
-        print("  |cffffff00/pf arrow|r - Open TomTom arrow settings")
-        print("  |cffffff00/pf ore [all|wotlk|titanium|saronite|cobalt|minimap]|r - Toggle Ore Veins overlay")
+        print("  |cffffff00/pf|r - Open unified Pathfinder Settings Hub (Quests / Arrow / Map / Ores)")
+        print("  |cffffff00/pf quest|r | |cffffff00/pf arrow|r | |cffffff00/pf map|r | |cffffff00/pf ores|r - Jump to a specific tab")
+        print("  |cffffff00/pf ore [all|wotlk|titanium|saronite|cobalt|alpha 70|fade|rings|icons]|r - Quick Ore Veins command")
         print("  |cffffff00/way [zone] x y [desc]|r - Set a waypoint")
         print("  |cffffff00/pf <questie cmd>|r - Forward to Questie (e.g. toggle, tracker, journey)")
         return
@@ -257,7 +276,9 @@ function Questie:Debug(msgDebugLevel, ...)
     end
 end
 
-Questie.icons = {
+local _obsPath = QuestieLib.AddonPath.."Icons\\Obsidian\\"
+
+Questie.classicIcons = {
     ["slay"] = QuestieLib.AddonPath.."Icons\\slay.blp",
     ["loot"] = QuestieLib.AddonPath.."Icons\\loot.blp",
     ["event"] = QuestieLib.AddonPath.."Icons\\event.blp",
@@ -276,18 +297,74 @@ Questie.icons = {
     ["pvpquest"] = QuestieLib.AddonPath.."Icons\\pvpquest.blp",
     ["pvpquest_complete"] = QuestieLib.AddonPath.."Icons\\pvpquest_complete.blp",
     ["node"] = QuestieLib.AddonPath.."Icons\\node.tga",
-    ["player"] = "Interface\\WorldMap\\WorldMapPartyIcon",
     ["fav"] = QuestieLib.AddonPath.."Icons\\fav.tga",
-    ["faction_alliance"] = QuestieLib.AddonPath.."Icons\\icon_alliance.tga",
-    ["faction_horde"] = QuestieLib.AddonPath.."Icons\\icon_horde.tga",
     ["loot_mono"] = QuestieLib.AddonPath.."Icons\\loot_mono.tga",
     ["node_cut"] = QuestieLib.AddonPath.."Icons\\node_cut.tga",
     ["object_mono"] = QuestieLib.AddonPath.."Icons\\object_mono.tga",
-    ["route"] = QuestieLib.AddonPath.."Icons\\route.tga",
     ["slay_mono"] = QuestieLib.AddonPath.."Icons\\slay_mono.tga",
-    ["sod_rune"] = QuestieLib.AddonPath.."Icons\\sod_rune.tga",
     ["startend"] = QuestieLib.AddonPath.."Icons\\startend.tga",
     ["startendstart"] = QuestieLib.AddonPath.."Icons\\startendstart.tga",
+}
+
+Questie.obsidianIcons = {
+    ["slay"] = _obsPath.."slay.tga",
+    ["loot"] = _obsPath.."loot.tga",
+    ["event"] = _obsPath.."event.tga",
+    ["object"] = _obsPath.."object.tga",
+    ["talk"] = _obsPath.."talk.tga",
+    ["available"] = _obsPath.."available.tga",
+    ["available_gray"] = _obsPath.."available_gray.tga",
+    ["complete"] = _obsPath.."complete.tga",
+    ["incomplete"] = _obsPath.."incomplete.tga",
+    ["interact"] = _obsPath.."interact.tga",
+    ["glow"] = _obsPath.."glow.tga",
+    ["repeatable"] = _obsPath.."repeatable.tga",
+    ["repeatable_complete"] = _obsPath.."repeatable_complete.tga",
+    ["eventquest"] = _obsPath.."eventquest.tga",
+    ["eventquest_complete"] = _obsPath.."eventquest_complete.tga",
+    ["pvpquest"] = _obsPath.."pvpquest.tga",
+    ["pvpquest_complete"] = _obsPath.."pvpquest_complete.tga",
+    ["node"] = _obsPath.."node.tga",
+    ["fav"] = _obsPath.."fav.tga",
+    ["loot_mono"] = _obsPath.."loot_mono.tga",
+    ["node_cut"] = _obsPath.."node_cut.tga",
+    ["object_mono"] = _obsPath.."object_mono.tga",
+    ["slay_mono"] = _obsPath.."slay_mono.tga",
+    ["startend"] = _obsPath.."startend.tga",
+    ["startendstart"] = _obsPath.."startendstart.tga",
+}
+
+Questie.icons = {
+    ["slay"] = Questie.obsidianIcons["slay"],
+    ["loot"] = Questie.obsidianIcons["loot"],
+    ["event"] = Questie.obsidianIcons["event"],
+    ["object"] = Questie.obsidianIcons["object"],
+    ["talk"] = Questie.obsidianIcons["talk"],
+    ["available"] = Questie.obsidianIcons["available"],
+    ["available_gray"] = Questie.obsidianIcons["available_gray"],
+    ["complete"] = Questie.obsidianIcons["complete"],
+    ["incomplete"] = Questie.obsidianIcons["incomplete"],
+    ["interact"] = Questie.obsidianIcons["interact"],
+    ["glow"] = Questie.obsidianIcons["glow"],
+    ["repeatable"] = Questie.obsidianIcons["repeatable"],
+    ["repeatable_complete"] = Questie.obsidianIcons["repeatable_complete"],
+    ["eventquest"] = Questie.obsidianIcons["eventquest"],
+    ["eventquest_complete"] = Questie.obsidianIcons["eventquest_complete"],
+    ["pvpquest"] = Questie.obsidianIcons["pvpquest"],
+    ["pvpquest_complete"] = Questie.obsidianIcons["pvpquest_complete"],
+    ["node"] = Questie.obsidianIcons["node"],
+    ["player"] = "Interface\\WorldMap\\WorldMapPartyIcon",
+    ["fav"] = Questie.obsidianIcons["fav"],
+    ["faction_alliance"] = QuestieLib.AddonPath.."Icons\\icon_alliance.tga",
+    ["faction_horde"] = QuestieLib.AddonPath.."Icons\\icon_horde.tga",
+    ["loot_mono"] = Questie.obsidianIcons["loot_mono"],
+    ["node_cut"] = Questie.obsidianIcons["node_cut"],
+    ["object_mono"] = Questie.obsidianIcons["object_mono"],
+    ["route"] = QuestieLib.AddonPath.."Icons\\route.tga",
+    ["slay_mono"] = Questie.obsidianIcons["slay_mono"],
+    ["sod_rune"] = QuestieLib.AddonPath.."Icons\\sod_rune.tga",
+    ["startend"] = Questie.obsidianIcons["startend"],
+    ["startendstart"] = Questie.obsidianIcons["startendstart"],
     ["tracker_clean"] = QuestieLib.AddonPath.."Icons\\tracker_clean.tga",
     ["tracker_close"] = QuestieLib.AddonPath.."Icons\\tracker_close.tga",
     ["tracker_database"] = QuestieLib.AddonPath.."Icons\\tracker_database.tga",
@@ -295,6 +372,22 @@ Questie.icons = {
     ["tracker_quests"] = QuestieLib.AddonPath.."Icons\\tracker_quests.tga",
     ["tracker_search"] = QuestieLib.AddonPath.."Icons\\tracker_search.tga",
     ["tracker_settings"] = QuestieLib.AddonPath.."Icons\\tracker_settings.tga",
+}
+
+local _iconPathToKey = {}
+for k, v in pairs(Questie.classicIcons) do
+    _iconPathToKey[string.lower(v)] = k
+end
+for k, v in pairs(Questie.obsidianIcons) do
+    _iconPathToKey[string.lower(v)] = k
+end
+
+local _profileIconFields = {
+    "ICON_SLAY", "ICON_LOOT", "ICON_EVENT", "ICON_OBJECT", "ICON_TALK",
+    "ICON_AVAILABLE", "ICON_AVAILABLE_GRAY", "ICON_COMPLETE", "ICON_INCOMPLETE",
+    "ICON_GLOW", "ICON_REPEATABLE", "ICON_REPEATABLE_COMPLETE",
+    "ICON_EVENTQUEST", "ICON_EVENTQUEST_COMPLETE",
+    "ICON_PVPQUEST", "ICON_PVPQUEST_COMPLETE", "ICON_TYPE_INTERACT",
 }
 
 Questie.usedIcons = {}
@@ -318,8 +411,43 @@ Questie.ICON_TYPE_PVPQUEST_COMPLETE = 16
 Questie.ICON_TYPE_INTERACT = 17
 Questie.ICON_TYPE_SODRUNE = 18
 
+function Questie:IsObsidianIcons()
+    if Questie.db and Questie.db.profile and Questie.db.profile.obsidianIcons == false then
+        return false
+    end
+    return true
+end
+
 -- Load icon pathes from SavedVariables or set the default ones
 function Questie:SetIcons()
+    local useObs = Questie:IsObsidianIcons()
+    local pack = useObs and Questie.obsidianIcons or Questie.classicIcons
+    for k, v in pairs(pack) do
+        Questie.icons[k] = v
+    end
+
+    -- Migrate/sync any SavedVariables ICON_* overrides pointing to the other built-in pack
+    local prof = Questie.db and Questie.db.profile
+    if prof then
+        for i = 1, #_profileIconFields do
+            local field = _profileIconFields[i]
+            local cur = prof[field]
+            if type(cur) == "string" then
+                local key = _iconPathToKey[string.lower(cur)]
+                if key and pack[key] then
+                    prof[field] = pack[key]
+                end
+            end
+        end
+    end
+
+    if TomTom and TomTom.ApplyIconPack then
+        TomTom:ApplyIconPack(useObs)
+    end
+    if _G.LeaMapsLC and _G.LeaMapsLC.ApplyIconPack then
+        _G.LeaMapsLC.ApplyIconPack(useObs)
+    end
+
     Questie.usedIcons[Questie.ICON_TYPE_SLAY] = Questie.db.profile.ICON_SLAY or Questie.icons["slay"]
     Questie.usedIcons[Questie.ICON_TYPE_LOOT] = Questie.db.profile.ICON_LOOT or Questie.icons["loot"]
     Questie.usedIcons[Questie.ICON_TYPE_EVENT] = Questie.db.profile.ICON_EVENT or Questie.icons["event"]
@@ -331,13 +459,26 @@ function Questie:SetIcons()
     Questie.usedIcons[Questie.ICON_TYPE_INCOMPLETE] = Questie.db.profile.ICON_INCOMPLETE or Questie.icons["incomplete"]
     Questie.usedIcons[Questie.ICON_TYPE_GLOW] = Questie.db.profile.ICON_GLOW or Questie.icons["glow"]
     Questie.usedIcons[Questie.ICON_TYPE_REPEATABLE] = Questie.db.profile.ICON_REPEATABLE or Questie.icons["repeatable"]
-    Questie.usedIcons[Questie.ICON_TYPE_REPEATABLE_COMPLETE] = Questie.db.profile.ICON_REPEATABLE_COMPLETE or Questie.icons["complete"]
+    Questie.usedIcons[Questie.ICON_TYPE_REPEATABLE_COMPLETE] = Questie.db.profile.ICON_REPEATABLE_COMPLETE or Questie.icons["repeatable_complete"]
     Questie.usedIcons[Questie.ICON_TYPE_EVENTQUEST] = Questie.db.profile.ICON_EVENTQUEST or Questie.icons["eventquest"]
-    Questie.usedIcons[Questie.ICON_TYPE_EVENTQUEST_COMPLETE] = Questie.db.profile.ICON_EVENTQUEST_COMPLETE or Questie.icons["complete"]
+    Questie.usedIcons[Questie.ICON_TYPE_EVENTQUEST_COMPLETE] = Questie.db.profile.ICON_EVENTQUEST_COMPLETE or Questie.icons["eventquest_complete"]
     Questie.usedIcons[Questie.ICON_TYPE_PVPQUEST] = Questie.db.profile.ICON_PVPQUEST or Questie.icons["pvpquest"]
-    Questie.usedIcons[Questie.ICON_TYPE_PVPQUEST_COMPLETE] = Questie.db.profile.ICON_PVPQUEST_COMPLETE or Questie.icons["complete"]
+    Questie.usedIcons[Questie.ICON_TYPE_PVPQUEST_COMPLETE] = Questie.db.profile.ICON_PVPQUEST_COMPLETE or Questie.icons["pvpquest_complete"]
     Questie.usedIcons[Questie.ICON_TYPE_INTERACT] = Questie.db.profile.ICON_TYPE_INTERACT or Questie.icons["interact"]
     Questie.usedIcons[Questie.ICON_TYPE_SODRUNE] = Questie.icons["sod_rune"]
+end
+
+function Questie:ApplyIconPack(useObsidian)
+    if Questie.db and Questie.db.profile then
+        Questie.db.profile.obsidianIcons = useObsidian and true or false
+    end
+    Questie:SetIcons()
+    if QuestieLoader and QuestieLoader.ImportModule then
+        local ok, QQ = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieQuest")
+        if ok and QQ and QQ.SmoothReset then
+            QQ:SmoothReset()
+        end
+    end
 end
 
 function Questie:GetIconNameFromPath(path)

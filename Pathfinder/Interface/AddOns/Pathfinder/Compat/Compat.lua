@@ -1119,7 +1119,7 @@ QuestieCompat.KButtons = {
         local icon = button:CreateTexture(nil, "ARTWORK")
         icon:SetWidth(20)
         icon:SetHeight(20)
-        icon:SetTexture(QuestieLib.AddonPath.."Icons\\complete.blp")
+        icon:SetTexture((Questie and Questie.icons and Questie.icons["complete"]) or (QuestieLib.AddonPath.."Icons\\Obsidian\\complete.tga"))
         icon:SetPoint("TOPLEFT", 6, -5)
 
         local border = button:CreateTexture(nil, "OVERLAY")

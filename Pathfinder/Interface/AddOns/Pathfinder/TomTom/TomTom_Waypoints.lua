@@ -42,6 +42,52 @@ local function release_dlist(t)
 	end
 end
 local all_points = {}
+local all_world_points = {}
+
+local DOT_TEX_OBSIDIAN      = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Obsidian\\GoldGreenDot.tga"
+local MM_ARROW_TEX_OBSIDIAN = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Obsidian\\MinimapArrow-Green.tga"
+local DOT_TEX_CLASSIC       = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\GoldGreenDot"
+local MM_ARROW_TEX_CLASSIC  = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\MinimapArrow-Green"
+
+local activeDotTex     = DOT_TEX_OBSIDIAN
+local activeMmArrowTex = MM_ARROW_TEX_OBSIDIAN
+local activeMmArrowSz  = 28
+
+local function UpdateWorldPinSize(w)
+	if not w then return end
+	local detailScale = (WorldMapDetailFrame and WorldMapDetailFrame:GetScale()) or 1
+	local inv = (detailScale and detailScale > 0) and (1 / detailScale) or 1
+	local qScale = (Questie and Questie.db and Questie.db.profile and Questie.db.profile.globalScale) or 0.7
+	-- Match Questie's exact zoom-inverse scaling so the waypoint pin shrinks cleanly when zooming in
+	local sz = (16 * qScale) * inv
+	if sz < 2 then sz = 2 end
+	w:SetSize(sz, sz)
+	w:SetScale(1)
+end
+
+function TomTom:RescaleWorldMapPins()
+	for i = 1, #all_world_points do
+		UpdateWorldPinSize(all_world_points[i])
+	end
+end
+
+function TomTom:ApplyWaypointStyle(useObsidian)
+	activeDotTex     = useObsidian and DOT_TEX_OBSIDIAN or DOT_TEX_CLASSIC
+	activeMmArrowTex = useObsidian and MM_ARROW_TEX_OBSIDIAN or MM_ARROW_TEX_CLASSIC
+	activeMmArrowSz  = useObsidian and 28 or 40
+	for i = 1, #all_points do
+		local m = all_points[i]
+		if m.icon then m.icon:SetTexture(activeDotTex) end
+		if m.arrow then
+			m.arrow:SetTexture(activeMmArrowTex)
+			m.arrow:SetSize(activeMmArrowSz, activeMmArrowSz)
+		end
+	end
+	for i = 1, #all_world_points do
+		local w = all_world_points[i]
+		if w.icon then w.icon:SetTexture(activeDotTex) end
+	end
+end
 
 -- Create a mapping from uniqueID to waypoint
 local getuid,resolveuid
@@ -125,16 +171,16 @@ function TomTom:SetWaypoint(c, z, x, y, callbacks, show_minimap, show_world)
         table.insert(all_points, minimap)
 
 		minimap.icon = minimap:CreateTexture("BACKGROUND")
-		minimap.icon:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\GoldGreenDot")
+		minimap.icon:SetTexture(activeDotTex)
 		minimap.icon:SetPoint("CENTER", 0, 0)
 		minimap.icon:SetHeight(12)
 		minimap.icon:SetWidth(12)
 
 		minimap.arrow = minimap:CreateTexture("BACKGROUND")
-		minimap.arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\MinimapArrow-Green")
+		minimap.arrow:SetTexture(activeMmArrowTex)
 		minimap.arrow:SetPoint("CENTER", 0 ,0)
-		minimap.arrow:SetHeight(40)
-		minimap.arrow:SetWidth(40)
+		minimap.arrow:SetHeight(activeMmArrowSz)
+		minimap.arrow:SetWidth(activeMmArrowSz)
 		minimap.arrow:Hide()
 
 		-- Add the behavior scripts 
@@ -156,7 +202,8 @@ function TomTom:SetWaypoint(c, z, x, y, callbacks, show_minimap, show_world)
 		worldmap:RegisterForClicks("RightButtonUp")
 		worldmap.icon = worldmap:CreateTexture("ARTWORK")
 		worldmap.icon:SetAllPoints()
-		worldmap.icon:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\GoldGreenDot")
+		worldmap.icon:SetTexture(activeDotTex)
+		table.insert(all_world_points, worldmap)
 
 		worldmap:RegisterEvent("WORLD_MAP_UPDATE")
 		worldmap:SetScript("OnEnter", World_OnEnter)
@@ -197,6 +244,7 @@ function TomTom:SetWaypoint(c, z, x, y, callbacks, show_minimap, show_world)
 
 	if show_world then
 		Astrolabe:PlaceIconOnWorldMap(TomTomMapOverlay, point.worldmap, c, z, x, y)
+		UpdateWorldPinSize(point.worldmap)
 	else
 		point.worldmap.disabled = true
 	end
@@ -450,6 +498,7 @@ do
 			if data.worldmap and data.show_world and not self.disabled then
 				local x,y = Astrolabe:PlaceIconOnWorldMap(TomTomMapOverlay, self, data.c, data.z, data.x, data.y)
 				if (x and y and (0 < x and x <= 1) and (0 < y and y <= 1)) then
+					UpdateWorldPinSize(self)
 					self:Show()
 				else
 					self:Hide()

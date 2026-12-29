@@ -172,4 +172,5 @@ Modules\QuestieCleanup.lua
 Modules\QuestieProfiler.lua
 
 ## ---- Pathfinder entry point ----
+Modules\Options\PathfinderHub.lua
 Questie.lua

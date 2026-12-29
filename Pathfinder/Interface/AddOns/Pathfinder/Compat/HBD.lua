@@ -281,6 +281,19 @@ local function drawMinimapPin(pin, data)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", pins.Minimap, "CENTER", diffX * minimapWidth, -diffY * minimapHeight)
         data.onEdge = (dist > 1)
+        if pin.pfFadeRange then
+            local ydsSq = xDist * xDist + yDist * yDist
+            local fadeIn = pin.pfFadeRange
+            local fadeOut = fadeIn + 22
+            local maxA = pin.pfMaxAlpha or 1
+            if ydsSq <= (fadeIn * fadeIn) then
+                pin:SetAlpha(0)
+            elseif ydsSq < (fadeOut * fadeOut) then
+                pin:SetAlpha((((ydsSq ^ 0.5) - fadeIn) / 22) * maxA)
+            else
+                pin:SetAlpha(maxA)
+            end
+        end
     else
         pin:Hide()
         data.onEdge = nil

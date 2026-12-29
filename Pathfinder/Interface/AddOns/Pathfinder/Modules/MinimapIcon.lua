@@ -30,7 +30,7 @@ function _MinimapIcon:CreateDataBrokerObject()
     local LDBDataObject = LibStub("LibDataBroker-1.1"):NewDataObject("Questie", {
         type = "data source",
         text = Questie.db.profile.ldbDisplayText,
-        icon = QuestieLib.AddonPath.."Icons\\complete.blp",
+        icon = (Questie and Questie.icons and Questie.icons["complete"]) or (QuestieLib.AddonPath.."Icons\\Obsidian\\complete.tga"),
 
         OnClick = function (_, button)
             if (not Questie.started) then

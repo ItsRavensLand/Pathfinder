@@ -367,6 +367,12 @@
 		if QuestieCompat and QuestieCompat.HBDPins and QuestieCompat.HBDPins.RescaleWorldMapPins then
 			QuestieCompat.HBDPins.RescaleWorldMapPins()
 		end
+		if TomTom and TomTom.RescaleWorldMapPins then
+			TomTom:RescaleWorldMapPins()
+		end
+		if PathfinderOreVeins and PathfinderOreVeins.RescaleWorldMapPins then
+			PathfinderOreVeins:RescaleWorldMapPins()
+		end
 
 
 
@@ -586,6 +592,12 @@
 
 		if QuestieCompat and QuestieCompat.HBDPins and QuestieCompat.HBDPins.RescaleWorldMapPins then
 			QuestieCompat.HBDPins.RescaleWorldMapPins()
+		end
+		if TomTom and TomTom.RescaleWorldMapPins then
+			TomTom:RescaleWorldMapPins()
+		end
+		if PathfinderOreVeins and PathfinderOreVeins.RescaleWorldMapPins then
+			PathfinderOreVeins:RescaleWorldMapPins()
 		end
 		if LeaMapsZoom.RescaleLeaPins then
 			LeaMapsZoom.RescaleLeaPins()
@@ -1012,11 +1024,20 @@
 		WorldMapPing:SetModelScale(0)
 
 		-- Higher-resolution player arrow that clips correctly when panned
+		local PLAYER_ARROW_OBSIDIAN = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps\\textures\\Obsidian\\WorldMapArrow.tga"
+		local PLAYER_ARROW_CLASSIC  = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps\\textures\\WorldMapArrow"
+
 		WorldMapPlayer.Icon = WorldMapPlayer:CreateTexture(nil, "ARTWORK")
-		WorldMapPlayer.Icon:SetSize(LeaMapsZoom.PLAYER_ARROW_SIZE, LeaMapsZoom.PLAYER_ARROW_SIZE)
 		WorldMapPlayer.Icon:SetPoint("CENTER", 0, 0)
-		WorldMapPlayer.Icon:SetTexture(
-			"Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps\\textures\\WorldMapArrow")
+
+		function LeaMapsZoom.ApplyPlayerArrowStyle(useObsidian)
+			LeaMapsZoom.PLAYER_ARROW_SIZE = useObsidian and 20 or 16
+			if WorldMapPlayer and WorldMapPlayer.Icon then
+				WorldMapPlayer.Icon:SetTexture(useObsidian and PLAYER_ARROW_OBSIDIAN or PLAYER_ARROW_CLASSIC)
+				WorldMapPlayer.Icon:SetSize(LeaMapsZoom.PLAYER_ARROW_SIZE, LeaMapsZoom.PLAYER_ARROW_SIZE)
+			end
+		end
+		LeaMapsZoom.ApplyPlayerArrowStyle(not (Questie and Questie.IsObsidianIcons and not Questie:IsObsidianIcons()))
 
 		hooksecurefunc("WorldMapFrame_SetFullMapView",  LeaMapsZoom.SetupWorldMapFrame)
 		hooksecurefunc("WorldMapFrame_SetQuestMapView", LeaMapsZoom.SetupWorldMapFrame)

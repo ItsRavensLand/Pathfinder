@@ -19,8 +19,54 @@ local tinsert, tremove = table.insert, table.remove
 local HBD_REF_WORLD   = "PathfinderOreWorld"
 local HBD_REF_MINIMAP = "PathfinderOreMinimap"
 local HBD_SHOW_CURRENT = -1
-local PICKAXE_ICON    = "Interface\\Icons\\Trade_Mining"
-local FONT_PATH       = "Fonts\\FRIZQT__.TTF"
+local PICKAXE_ICON     = "Interface\\Icons\\Trade_Mining"
+local ORE_ICON_DIR     = "Interface\\AddOns\\Pathfinder\\Icons\\Ores\\"
+local ORE_RING_ICON    = "Interface\\AddOns\\Pathfinder\\Icons\\ore_ring.tga"
+local ORE_HEX_ICON     = "Interface\\AddOns\\Pathfinder\\Icons\\ore_hex.tga"
+local ORE_DIAMOND_ICON = "Interface\\AddOns\\Pathfinder\\Icons\\ore_diamond.tga"
+local FONT_PATH        = "Fonts\\FRIZQT__.TTF"
+
+-- Hollow minimap shapes by ore tier/rarity (all have a wide 100% transparent center for Blizzard's yellow dot)
+local ORE_RING_SHAPES = {
+	titanium   = ORE_DIAMOND_ICON,
+	khorium    = ORE_DIAMOND_ICON,
+	truesilver = ORE_DIAMOND_ICON,
+	gold       = ORE_DIAMOND_ICON,
+	silver     = ORE_DIAMOND_ICON,
+	darkiron   = ORE_DIAMOND_ICON,
+	saronite   = ORE_HEX_ICON,
+	cobalt     = ORE_HEX_ICON,
+	adamantite = ORE_HEX_ICON,
+	feliron    = ORE_HEX_ICON,
+	nethercite = ORE_HEX_ICON,
+	thorium    = ORE_HEX_ICON,
+	mithril    = ORE_RING_ICON,
+	iron       = ORE_RING_ICON,
+	tin        = ORE_RING_ICON,
+	copper     = ORE_RING_ICON,
+	special    = ORE_RING_ICON,
+}
+
+-- Distinct non-yellow ring tints so Blizzard's bright yellow Find Minerals dot always pops inside the hollow center
+local ORE_RING_COLORS = {
+	titanium   = { 0.94, 0.97, 1.00 }, -- Platinum white
+	saronite   = { 0.18, 0.92, 0.72 }, -- Saronite teal
+	cobalt     = { 0.32, 0.68, 1.00 }, -- Ice blue
+	khorium    = { 0.95, 0.42, 0.98 }, -- Magenta
+	adamantite = { 0.62, 0.56, 0.98 }, -- Indigo
+	feliron    = { 0.42, 0.96, 0.34 }, -- Fel green
+	nethercite = { 0.24, 0.86, 0.98 }, -- Arcane cyan
+	thorium    = { 0.26, 0.84, 0.52 }, -- Emerald
+	darkiron   = { 0.92, 0.34, 0.34 }, -- Crimson
+	truesilver = { 0.80, 0.86, 0.98 }, -- Silver-blue
+	mithril    = { 0.58, 0.74, 0.90 }, -- Steel
+	gold       = { 1.00, 0.62, 0.18 }, -- Amber-orange
+	iron       = { 0.74, 0.66, 0.58 }, -- Warm slate
+	silver     = { 0.84, 0.88, 0.92 }, -- Pale silver
+	tin        = { 0.72, 0.74, 0.46 }, -- Bronze
+	copper     = { 0.96, 0.52, 0.24 }, -- Copper
+	special    = { 0.94, 0.50, 0.44 }, -- Coral
+}
 
 local BACKDROP_SOLID = {
 	bgFile   = "Interface\\Buttons\\WHITE8X8",
@@ -134,10 +180,9 @@ local ORE_NODES = {
 
 local function ResolveOreIcon(def)
 	if def.resolvedIcon then return def.resolvedIcon end
-	local tex = def.itemId and GetItemIcon and GetItemIcon(def.itemId)
-	if tex and tex ~= "" then
-		def.resolvedIcon = tex
-		return tex
+	if def.key then
+		def.resolvedIcon = ORE_ICON_DIR .. def.key .. ".tga"
+		return def.resolvedIcon
 	end
 	def.resolvedIcon = def.icon or PICKAXE_ICON
 	return def.resolvedIcon
@@ -195,6 +240,13 @@ local function GetConfig()
 		Questie.db.profile.pfOreVeins = cfg
 	end
 	if cfg.minimap == nil then cfg.minimap = true end
+	if not cfg.miniPresetV2 then
+		cfg.miniStyle = "icons" -- Layer 2 translucent v2 icons (Layer 1 Blizzard yellow dot stays 100%)
+		cfg.miniAlpha = 0.70    -- 70% opacity by default (adjustable 10%-100% in Ores menu)
+		cfg.miniPresetV2 = true
+	end
+	if cfg.miniStyle == nil then cfg.miniStyle = "icons" end
+	if cfg.miniAlpha == nil then cfg.miniAlpha = 0.70 end
 	if cfg.zoneOnlyMenu == nil then cfg.zoneOnlyMenu = false end
 	if type(cfg.selected) ~= "table" then
 		cfg.selected = {}
@@ -216,6 +268,11 @@ local function GetConfig()
 	end
 	return cfg
 end
+
+PathfinderOreVeins.ORE_CATEGORIES = ORE_CATEGORIES
+PathfinderOreVeins.GetConfig = GetConfig
+PathfinderOreVeins.ResolveOreIcon = ResolveOreIcon
+PathfinderOreVeins.GetActiveFilterSummary = GetActiveFilterSummary
 
 local function NodeMatchesConfig(def, cfg)
 	if not cfg or not cfg.selected then return true end
@@ -312,6 +369,9 @@ local function BuildFilteredZoneClusters(uiMapID, cfg)
 				cl = {
 					x = entry.x,
 					y = entry.y,
+					sumX = entry.x,
+					sumY = entry.y,
+					cnt = 1,
 					best = def,
 					names = { [def.name] = def.skill },
 					nameList = { def.name },
@@ -319,6 +379,11 @@ local function BuildFilteredZoneClusters(uiMapID, cfg)
 				byCoord[key] = cl
 				clusters[#clusters + 1] = cl
 			else
+				cl.cnt = cl.cnt + 1
+				cl.sumX = cl.sumX + entry.x
+				cl.sumY = cl.sumY + entry.y
+				cl.x = cl.sumX / cl.cnt
+				cl.y = cl.sumY / cl.cnt
 				if def.prio > cl.best.prio then
 					cl.best = def
 				end
@@ -335,7 +400,29 @@ end
 
 -- Pin Frame Pools ---------------------------------------------------
 
+local function GetWorldOrePinSize(hovered)
+	local detailScale = (WorldMapDetailFrame and WorldMapDetailFrame:GetScale()) or 1
+	local inv = (detailScale and detailScale > 0) and (1 / detailScale) or 1
+	local base = hovered and 19 or 15
+	local sz = base * inv
+	if sz < 2.5 then sz = 2.5 end
+	return sz
+end
+
+function PathfinderOreVeins:RescaleWorldMapPins()
+	local sz = GetWorldOrePinSize(false)
+	for i = 1, #activeWorld do
+		local p = activeWorld[i]
+		p:SetSize(sz, sz)
+		p:SetScale(1)
+	end
+end
+
 local function OnPinEnter(self)
+	if not self.isMinimap then
+		local sz = GetWorldOrePinSize(true)
+		self:SetSize(sz, sz)
+	end
 	local tip = (not self.isMinimap and WorldMapFrame and WorldMapFrame:IsVisible()) and WorldMapTooltip or GameTooltip
 	if not tip then return end
 	if not self.isMinimap and WorldMapPOIFrame then
@@ -363,6 +450,10 @@ local function OnPinEnter(self)
 end
 
 local function OnPinLeave(self)
+	if not self.isMinimap then
+		local sz = GetWorldOrePinSize(false)
+		self:SetSize(sz, sz)
+	end
 	if not self.isMinimap and WorldMapPOIFrame then
 		WorldMapPOIFrame.allowBlobTooltip = true
 	end
@@ -401,28 +492,36 @@ local function AcquirePin(isMinimap)
 	local pool = isMinimap and miniPool or worldPool
 	local pin = tremove(pool)
 	if not pin then
-		pin = CreateFrame("Button", nil, isMinimap and Minimap or WorldMapButton)
-		pin:SetSize(isMinimap and 11 or 13, isMinimap and 11 or 13)
-		pin:EnableMouse(true)
-		pin.isMinimap = isMinimap
-		if not isMinimap then
+		if isMinimap then
+			-- Hollow click-through tracking ring on Minimap:
+			-- 1) Transparent center lets Blizzard's live yellow Find Minerals dot shine straight through
+			-- 2) EnableMouse(false) lets mouse hover pass through to Blizzard's real live node tooltip!
+			pin = CreateFrame("Frame", nil, Minimap)
+			pin:SetSize(19, 19)
+			pin:EnableMouse(false)
+			pin.isMinimap = true
+			pin.isSkinned = true
+
+			local tex = pin:CreateTexture(nil, "OVERLAY")
+			tex:SetAllPoints(pin)
+			tex:SetTexture(ORE_RING_ICON)
+			tex:SetTexCoord(0, 1, 0, 1)
+			pin.tex = tex
+		else
+			pin = CreateFrame("Button", nil, WorldMapButton)
+			pin:SetSize(15, 15)
+			pin:EnableMouse(true)
+			pin.isMinimap = false
 			pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 			pin:SetScript("OnClick", OnWorldPinClick)
+			pin:SetScript("OnEnter", OnPinEnter)
+			pin:SetScript("OnLeave", OnPinLeave)
+
+			local tex = pin:CreateTexture(nil, "ARTWORK")
+			tex:SetAllPoints(pin)
+			tex:SetTexCoord(0, 1, 0, 1)
+			pin.tex = tex
 		end
-		pin:SetScript("OnEnter", OnPinEnter)
-		pin:SetScript("OnLeave", OnPinLeave)
-
-		local bg = pin:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints(pin)
-		bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-		bg:SetVertexColor(0, 0, 0, 0.85)
-		pin.bg = bg
-
-		local tex = pin:CreateTexture(nil, "ARTWORK")
-		tex:SetPoint("TOPLEFT", pin, "TOPLEFT", 1, -1)
-		tex:SetPoint("BOTTOMRIGHT", pin, "BOTTOMRIGHT", -1, 1)
-		tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		pin.tex = tex
 	end
 	return pin
 end
@@ -467,6 +566,9 @@ local function ReleaseMinimapPins()
 		activeMini[i] = nil
 		pin.cluster = nil
 		pin.uiMapID = nil
+		pin.pfFadeRange = nil
+		pin.pfMaxAlpha = nil
+		pin:SetAlpha(1)
 		pin:Hide()
 		miniPool[#miniPool + 1] = pin
 	end
@@ -533,7 +635,8 @@ function PathfinderOreVeins:RefreshWorldMap(force)
 		pin.tex:SetTexture(ResolveOreIcon(cl.best))
 		pin:SetParent(WorldMapButton)
 		pin:SetFrameLevel(pinLvl)
-		pin:SetSize(13, 13)
+		local sz = GetWorldOrePinSize(false)
+		pin:SetSize(sz, sz)
 		pin:ClearAllPoints()
 		pin:SetPoint("CENTER", WorldMapButton, "TOPLEFT", (cl.x / 100) * mapW, -(cl.y / 100) * mapH)
 		pin:SetScale(1)
@@ -595,6 +698,9 @@ function PathfinderOreVeins:RefreshMinimap(force)
 	if not HBDPins then return end
 
 	-- Spatial filter: only hand nearby nodes (~15-35 pins) to HBD instead of all 400 zone nodes!
+	local miniLvl = (Minimap and Minimap:GetFrameLevel() or 2) + 2
+	local style = cfg.miniStyle or "fade"
+	local alpha = max(0.10, min(1.0, tonumber(cfg.miniAlpha) or 0.55))
 	for i = 1, #clusters do
 		local cl = clusters[i]
 		local dx = cl.x - px100
@@ -603,10 +709,32 @@ function PathfinderOreVeins:RefreshMinimap(force)
 			local pin = AcquirePin(true)
 			pin.cluster = cl
 			pin.uiMapID = uiMapID
-			pin.tex:SetTexture(ResolveOreIcon(cl.best))
-			pin:SetSize(11, 11)
+			if style == "rings" then
+				pin.tex:SetTexture(ORE_RING_SHAPES[cl.best.key] or ORE_RING_ICON)
+				local rgb = ORE_RING_COLORS[cl.best.key]
+				if rgb then
+					pin.tex:SetVertexColor(rgb[1], rgb[2], rgb[3], 1)
+				else
+					pin.tex:SetVertexColor(0.85, 0.90, 0.96, 1)
+				end
+				pin:SetSize(19, 19)
+				pin.pfFadeRange = nil
+				pin.pfMaxAlpha = nil
+				pin:SetAlpha(alpha)
+			else
+				-- Crisp v2 World Map ore icons!
+				-- "fade" fades from miniAlpha down to 0% inside Blizzard's 98-yd Find Minerals range;
+				-- "icons" keeps them visible at your chosen translucent miniAlpha everywhere on the minimap!
+				pin.tex:SetTexture(ResolveOreIcon(cl.best))
+				pin.tex:SetVertexColor(1, 1, 1, 1)
+				pin:SetSize(13, 13)
+				pin.pfFadeRange = (style == "fade") and 98 or nil
+				pin.pfMaxAlpha = alpha
+				pin:SetAlpha(alpha)
+			end
 			activeMini[#activeMini + 1] = pin
 			HBDPins:AddMinimapIconMap(HBD_REF_MINIMAP, pin, uiMapID, cl.x / 100, cl.y / 100, false, false)
+			pin:SetFrameLevel(miniLvl)
 		end
 	end
 end
@@ -616,6 +744,9 @@ function PathfinderOreVeins:RefreshAll(force)
 	self:RefreshMinimap(force)
 	self:UpdateMapButton()
 	self:RefreshOreMenu()
+	if PathfinderHub and PathfinderHub.RefreshPill then
+		PathfinderHub:RefreshPill()
+	end
 end
 
 -- WorldMap-Only Mini Ore Filter Menu --------------------------------
@@ -668,17 +799,18 @@ function PathfinderOreVeins:RefreshOreMenu()
 		oreMenuFrame.btnMaster.fs:SetText("Ores: |cfff87171OFF|r")
 	end
 
-	-- Minimap toggle pill
+	-- Minimap toggle pill (Left: ON/OFF, Right: Fade / Rings / Icons)
+	local mTag = (cfg.miniStyle == "rings") and "Rings" or ((cfg.miniStyle == "icons") and "Icons" or "Fade")
 	if cfg.minimap then
 		oreMenuFrame.btnMini._bg = { 0.08, 0.16, 0.12 }
 		oreMenuFrame.btnMini:SetBackdropColor(0.08, 0.16, 0.12, 0.96)
 		oreMenuFrame.btnMini:SetBackdropBorderColor(0.16, 0.48, 0.28, 1)
-		oreMenuFrame.btnMini.fs:SetText("Minimap: |cff4ade80ON|r")
+		oreMenuFrame.btnMini.fs:SetText("Mini: |cff4ade80" .. mTag .. "|r")
 	else
 		oreMenuFrame.btnMini._bg = { 0.10, 0.11, 0.14 }
 		oreMenuFrame.btnMini:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
 		oreMenuFrame.btnMini:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
-		oreMenuFrame.btnMini.fs:SetText("Minimap: |cff9ca3afOFF|r")
+		oreMenuFrame.btnMini.fs:SetText("Mini: |cff9ca3afOFF|r")
 	end
 
 	-- Zone Only toggle pill
@@ -692,6 +824,26 @@ function PathfinderOreVeins:RefreshOreMenu()
 		oreMenuFrame.btnZoneOnly:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
 		oreMenuFrame.btnZoneOnly:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
 		oreMenuFrame.btnZoneOnly.fs:SetText("Zone Only")
+	end
+
+	-- Opacity readout + Auto-Fade toggle pill
+	local pct = floor((tonumber(cfg.miniAlpha) or 0.55) * 100 + 0.5)
+	if oreMenuFrame.alphaVal then
+		oreMenuFrame.alphaVal:SetText(format("%d%%", pct))
+	end
+	if oreMenuFrame.btnAutoFade then
+		local isFade = (cfg.miniStyle == "fade")
+		if isFade then
+			oreMenuFrame.btnAutoFade._bg = { 0.08, 0.16, 0.12 }
+			oreMenuFrame.btnAutoFade:SetBackdropColor(0.08, 0.16, 0.12, 0.96)
+			oreMenuFrame.btnAutoFade:SetBackdropBorderColor(0.16, 0.48, 0.28, 1)
+			oreMenuFrame.btnAutoFade.fs:SetText("CloseFade: |cff4ade80ON|r")
+		else
+			oreMenuFrame.btnAutoFade._bg = { 0.10, 0.11, 0.14 }
+			oreMenuFrame.btnAutoFade:SetBackdropColor(0.10, 0.11, 0.14, 0.96)
+			oreMenuFrame.btnAutoFade:SetBackdropBorderColor(0.22, 0.24, 0.30, 1)
+			oreMenuFrame.btnAutoFade.fs:SetText("CloseFade: |cff9ca3afOFF|r")
+		end
 	end
 
 	local uiMapID = QuestieCompat and QuestieCompat.GetCurrentUiMapID and QuestieCompat.GetCurrentUiMapID()
@@ -742,7 +894,7 @@ function PathfinderOreVeins:RefreshOreMenu()
 	local numRows = max(1, floor((shown + 1) / 2))
 	local gridH = numRows * 23
 	oreMenuFrame.gridHost:SetHeight(gridH)
-	oreMenuFrame:SetHeight(86 + gridH + 20)
+	oreMenuFrame:SetHeight(110 + gridH + 20)
 	if shown == 0 then
 		oreMenuFrame.emptyMsg:Show()
 	else
@@ -782,12 +934,19 @@ local function CreateOreMenu()
 	end)
 	f.btnMaster = btnMaster
 
-	local btnMini = CreateSmallBtn(f, 82, 20, "Minimap: ON")
+	local btnMini = CreateSmallBtn(f, 82, 20, "Mini: Fade")
+	btnMini:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	btnMini:SetPoint("LEFT", btnMaster, "RIGHT", 4, 0)
-	btnMini:SetScript("OnClick", function()
+	btnMini:SetScript("OnClick", function(_, mouseBtn)
 		local cfg = GetConfig()
 		if not cfg then return end
-		cfg.minimap = not cfg.minimap
+		if mouseBtn == "RightButton" then
+			local cur = cfg.miniStyle or "fade"
+			cfg.miniStyle = (cur == "fade") and "rings" or ((cur == "rings") and "icons" or "fade")
+			cfg.minimap = true
+		else
+			cfg.minimap = not cfg.minimap
+		end
 		PathfinderOreVeins:RefreshAll(true)
 	end)
 	f.btnMini = btnMini
@@ -838,9 +997,54 @@ local function CreateOreMenu()
 		prevBtn = pb
 	end
 
+	-- Row 3: Minimap Opacity (- / % / +) + CloseFade toggle
+	local alphaLbl = f:CreateFontString(nil, "OVERLAY")
+	alphaLbl:SetFont(FONT_PATH, 9.5, "")
+	alphaLbl:SetPoint("TOPLEFT", 9, -81)
+	alphaLbl:SetTextColor(0.72, 0.76, 0.82)
+	alphaLbl:SetText("Opacity:")
+
+	local btnAlphaDown = CreateSmallBtn(f, 18, 18, "-")
+	btnAlphaDown:SetPoint("LEFT", alphaLbl, "RIGHT", 4, 0)
+	btnAlphaDown:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniAlpha = max(0.10, floor(((cfg.miniAlpha or 0.55) - 0.10) * 100 + 0.5) / 100)
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+
+	local alphaVal = f:CreateFontString(nil, "OVERLAY")
+	alphaVal:SetFont(FONT_PATH, 9.5, "")
+	alphaVal:SetWidth(30)
+	alphaVal:SetJustifyH("CENTER")
+	alphaVal:SetPoint("LEFT", btnAlphaDown, "RIGHT", 2, 0)
+	alphaVal:SetTextColor(0.95, 0.96, 0.98)
+	alphaVal:SetText("55%")
+	f.alphaVal = alphaVal
+
+	local btnAlphaUp = CreateSmallBtn(f, 18, 18, "+")
+	btnAlphaUp:SetPoint("LEFT", alphaVal, "RIGHT", 2, 0)
+	btnAlphaUp:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniAlpha = min(1.00, floor(((cfg.miniAlpha or 0.55) + 0.10) * 100 + 0.5) / 100)
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+
+	local btnAutoFade = CreateSmallBtn(f, 94, 18, "CloseFade: ON")
+	btnAutoFade:SetPoint("TOPRIGHT", -8, -77)
+	btnAutoFade:SetScript("OnClick", function()
+		local cfg = GetConfig()
+		if not cfg then return end
+		cfg.miniStyle = (cfg.miniStyle == "fade") and "icons" or "fade"
+		cfg.minimap = true
+		PathfinderOreVeins:RefreshAll(true)
+	end)
+	f.btnAutoFade = btnAutoFade
+
 	-- 2-Column Per-Ore Checkbox Grid
 	local gridHost = CreateFrame("Frame", nil, f)
-	gridHost:SetPoint("TOPLEFT", 8, -79)
+	gridHost:SetPoint("TOPLEFT", 8, -103)
 	gridHost:SetWidth(230)
 	gridHost:SetHeight(210)
 	f.gridHost = gridHost
@@ -867,9 +1071,9 @@ local function CreateOreMenu()
 		row.chk = chk
 
 		local icon = row:CreateTexture(nil, "ARTWORK")
-		icon:SetSize(14, 14)
+		icon:SetSize(15, 15)
 		icon:SetPoint("LEFT", chk, "RIGHT", 4, 0)
-		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icon:SetTexCoord(0, 1, 0, 1)
 		row.icon = icon
 
 		local lbl = row:CreateFontString(nil, "OVERLAY")
@@ -928,6 +1132,9 @@ local function CreateOreMenu()
 	tinsert(f.allChildBtns, btnMaster)
 	tinsert(f.allChildBtns, btnMini)
 	tinsert(f.allChildBtns, btnZoneOnly)
+	tinsert(f.allChildBtns, btnAlphaDown)
+	tinsert(f.allChildBtns, btnAlphaUp)
+	tinsert(f.allChildBtns, btnAutoFade)
 	f.presetBtns = f.presetBtns or {}
 	oreMenuFrame = f
 	return f
@@ -1088,6 +1295,18 @@ function PathfinderOreVeins:HandleSlash(arg)
 	elseif arg == "minimap" or arg == "mini" then
 		cfg.minimap = not cfg.minimap
 		print("|cff00ff00[Pathfinder Ore]|r Minimap Ore Veins: " .. (cfg.minimap and "|cff33ff66ON|r" or "|cffff5555OFF|r"))
+	elseif arg == "fade" or arg == "rings" or arg == "icons" then
+		cfg.miniStyle = arg
+		cfg.minimap = true
+		print("|cff00ff00[Pathfinder Ore]|r Minimap style set to: |cffffd100" .. arg .. "|r")
+	elseif string.match(arg, "^alpha%s+%d+$") or string.match(arg, "^opacity%s+%d+$") then
+		local pct = tonumber(string.match(arg, "(%d+)$"))
+		if pct then
+			pct = max(10, min(100, pct))
+			cfg.miniAlpha = pct / 100
+			cfg.minimap = true
+			print("|cff00ff00[Pathfinder Ore]|r Minimap opacity set to: |cffffd100" .. pct .. "%|r")
+		end
 	elseif arg == "all" or arg == "wotlk" or arg == "tbc" or arg == "classic" or CAT_BY_KEY[arg] then
 		ApplyLegacyFilterToSelected(cfg.selected, arg)
 		cfg.enabled = true

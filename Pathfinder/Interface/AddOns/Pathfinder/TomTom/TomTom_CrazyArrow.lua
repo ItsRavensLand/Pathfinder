@@ -106,8 +106,17 @@ wayframe:SetScript("OnDragStop", OnDragStop)
 wayframe:RegisterForDrag("LeftButton")
 wayframe:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 
+local ARROW_TEX_OBSIDIAN    = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Obsidian\\Arrow.tga"
+local ARROW_UP_TEX_OBSIDIAN = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Obsidian\\Arrow-UP.tga"
+local ARROW_TEX_CLASSIC     = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow"
+local ARROW_UP_TEX_CLASSIC  = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow-UP"
+
+local activeArrowTex   = ARROW_TEX_OBSIDIAN
+local activeArrowUpTex = ARROW_UP_TEX_OBSIDIAN
+local feed_crazy_ref   = nil
+
 wayframe.arrow = wayframe:CreateTexture(nil, "OVERLAY")
-wayframe.arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow")
+wayframe.arrow:SetTexture(activeArrowTex)
 wayframe.arrow:SetAllPoints()
 
 local active_point, arrive_distance, showDownArrow, point_title
@@ -207,7 +216,7 @@ local function OnUpdate(self, elapsed)
 			if not showDownArrow then
 				arrow:SetHeight(70)
 				arrow:SetWidth(53)
-				arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow-UP")
+				arrow:SetTexture(activeArrowUpTex)
 				arrow:SetVertexColor(goodR, goodG, goodB)
 				showDownArrow = true
 				cached_arrive = true
@@ -225,7 +234,7 @@ local function OnUpdate(self, elapsed)
 			if showDownArrow then
 				arrow:SetHeight(42)
 				arrow:SetWidth(56)
-				arrow:SetTexture("Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow")
+				arrow:SetTexture(activeArrowTex)
 				showDownArrow = false
 				cached_arrive = false
 			end
@@ -387,12 +396,28 @@ end
 wayframe:RegisterForClicks("RightButtonUp")
 wayframe:SetScript("OnClick", WayFrame_OnClick)
 
+function TomTom:ApplyArrowStyle(useObsidian)
+	activeArrowTex   = useObsidian and ARROW_TEX_OBSIDIAN or ARROW_TEX_CLASSIC
+	activeArrowUpTex = useObsidian and ARROW_UP_TEX_OBSIDIAN or ARROW_UP_TEX_CLASSIC
+	if arrow then
+		arrow:SetTexture(showDownArrow and activeArrowUpTex or activeArrowTex)
+	end
+	if feed_crazy_ref then
+		feed_crazy_ref.icon = activeArrowTex
+	end
+end
+
+function TomTom:ApplyIconPack(useObsidian)
+	if self.ApplyArrowStyle then self:ApplyArrowStyle(useObsidian) end
+	if self.ApplyWaypointStyle then self:ApplyWaypointStyle(useObsidian) end
+end
+
 local function wayframe_OnEvent_LDB(self, event, arg1, ...)
 	if arg1 == "TomTom" or arg1 == "Pathfinder" then
 		if TomTom.db.profile.feeds.arrow then
 			local feed_crazy = ldb:NewDataObject("TomTom_CrazyArrow", {
 				type = "data source",
-				icon = "Interface\\AddOns\\Pathfinder\\TomTom\\Images\\Arrow",
+				icon = activeArrowTex,
 				text = "Crazy",
 				iconR = 1,
 				iconG = 1,
@@ -407,6 +432,7 @@ local function wayframe_OnEvent_LDB(self, event, arg1, ...)
 				end,
 				OnClick = WayFrame_OnClick,
 			})
+			feed_crazy_ref = feed_crazy
 
 			local crazyFeedFrame = CreateFrame("Frame")
 			local throttle = TomTom.db.profile.feeds.arrow_throttle

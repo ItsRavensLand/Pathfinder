@@ -11,6 +11,7 @@
 	-- Create local tables
 	local LeaMapsLC, LeaMapsCB, LeaDropList, LeaConfigList, LeaLockList = {}, {}, {}, {}, {}
 	_G.LeaMapsLC = LeaMapsLC  -- expose for Reveal.lua and other modules
+	_G.LeaMapsCB = LeaMapsCB  -- expose for unified PathfinderHub settings
 
 	-- Version
 	LeaMapsLC["AddonVer"] = "3.5.44"
@@ -150,12 +151,13 @@
 		["Arrow"]    = {1.0, 0.9, 0.0},
 	}
 
-	-- Atlas texture and UVs from WDM
+	-- Atlas texture and UVs from WDM (Classic) + Obsidian custom vector pack
 	-- Format: {width, height, left, right, top, bottom, texture, hitWidth, hitHeight}
 	local wdmAtlasTex = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\objecticonsatlas"
 	local arrowTex    = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\ZoneCrossingArrow"
+	local obsLeaPath  = "Interface\\AddOns\\Pathfinder\\Leatrix_Maps\\textures\\Obsidian\\"
 	local flatTex     = "Interface\\ChatFrame\\ChatFrameBackground"
-	local atlasIconData = {
+	local atlasIconDataClassic = {
 		["Dungeon"]                     = {32, 32, 0.198242,  0.247070,  0.313477, 0.362305},
 		["Raid"]                        = {32, 32, 0.198242,  0.247070,  0.364258, 0.413086},
 		["TaxiNode_Alliance"]           = {21, 21, 0.534180,  0.565430,  0.535156, 0.566406},
@@ -168,6 +170,19 @@
 		-- Zone crossing arrows use their own texture (SetRotation discards SetTexCoord regions)
 		["Arrow"]                       = {64, 64, 0, 1, 0, 1, arrowTex, 33, 39},
 	}
+	local atlasIconDataObsidian = {
+		["Dungeon"]                     = {28, 28, 0, 1, 0, 1, obsLeaPath .. "Dungeon.tga"},
+		["Raid"]                        = {30, 30, 0, 1, 0, 1, obsLeaPath .. "Raid.tga"},
+		["TaxiNode_Alliance"]           = {22, 22, 0, 1, 0, 1, obsLeaPath .. "TaxiNode_Alliance.tga"},
+		["TaxiNode_Horde"]              = {22, 22, 0, 1, 0, 1, obsLeaPath .. "TaxiNode_Horde.tga"},
+		["TaxiNode_Neutral"]            = {22, 22, 0, 1, 0, 1, obsLeaPath .. "TaxiNode_Neutral.tga"},
+		["TaxiNode_Continent_Alliance"] = {26, 26, 0, 1, 0, 1, obsLeaPath .. "TaxiNode_Continent_Alliance.tga"},
+		["TaxiNode_Continent_Horde"]    = {26, 26, 0, 1, 0, 1, obsLeaPath .. "TaxiNode_Continent_Horde.tga"},
+		["TaxiNode_Continent_Neutral"]  = {26, 26, 0, 1, 0, 1, obsLeaPath .. "TaxiNode_Continent_Neutral.tga"},
+		["Spirit"]                      = {28, 28, 0, 1, 0, 1, obsLeaPath .. "Spirit.tga"},
+		["Arrow"]                       = {64, 64, 0, 1, 0, 1, obsLeaPath .. "ZoneCrossingArrow.tga", 33, 39},
+	}
+	local atlasIconData = atlasIconDataObsidian
 
 	-- Active pin texture objects (reused across refreshes)
 	local activePins = {}
@@ -1805,6 +1820,16 @@
 
 			-- Re-apply the counter-scale on every zoom change (including every smooth-zoom frame)
 			LeaMapsZoom.RescaleLeaPins = RescaleAllPins
+			LeaMapsLC.RefreshPOI = RefreshPOI
+			function LeaMapsLC.ApplyIconPack(useObsidian)
+				atlasIconData = useObsidian and atlasIconDataObsidian or atlasIconDataClassic
+				if LeaMapsZoom and LeaMapsZoom.ApplyPlayerArrowStyle then
+					LeaMapsZoom.ApplyPlayerArrowStyle(useObsidian)
+				end
+				if WorldMapFrame and WorldMapFrame:IsVisible() then
+					RefreshPOI()
+				end
+			end
 			local ZoomSetDetailFrameScale = LeaMapsZoom.SetDetailFrameScale
 			LeaMapsZoom.SetDetailFrameScale = function(num)
 				ZoomSetDetailFrameScale(num)
