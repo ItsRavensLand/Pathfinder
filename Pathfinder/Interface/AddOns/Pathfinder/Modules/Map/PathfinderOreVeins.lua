@@ -969,16 +969,18 @@ function PathfinderOreVeins:RefreshOreMenu()
 			f.btnModeFull:Show()
 			f.btnModeTurbo:Show()
 			f.routeSubInfo:Hide()
+			local tRoute = PathfinderOreRoutes.TURBO_ROUTES and PathfinderOreRoutes.TURBO_ROUTES[uiMapID]
+			local tLbl = (tRoute and tRoute.gainPct and tRoute.gainPct >= 1) and format("Turbo +%d%%", floor(tRoute.gainPct + 0.5)) or "Turbo"
 			if isTurbo then
 				SetBtnColors(f.btnModeFull, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
 				f.btnModeFull.fs:SetText("|cff9ca3afFull 100%|r")
 				SetBtnColors(f.btnModeTurbo, 0.22, 0.16, 0.04, 0.86, 0.64, 0.16, 0.29, 0.21, 0.06)
-				f.btnModeTurbo.fs:SetText("|cfffacc15Turbo +15%|r")
+				f.btnModeTurbo.fs:SetText("|cfffacc15" .. tLbl .. "|r")
 			else
 				SetBtnColors(f.btnModeFull, 0.06, 0.17, 0.23, 0.20, 0.68, 0.84, 0.09, 0.23, 0.30)
 				f.btnModeFull.fs:SetText("|cff38bdf8Full 100%|r")
 				SetBtnColors(f.btnModeTurbo, 0.09, 0.10, 0.13, 0.20, 0.22, 0.28, 0.14, 0.16, 0.21)
-				f.btnModeTurbo.fs:SetText("|cff9ca3afTurbo +15%|r")
+				f.btnModeTurbo.fs:SetText("|cff9ca3af" .. tLbl .. "|r")
 			end
 			f.btnFlip:SetWidth(43)
 			f.btnFlip.fs:SetText(isRev and "CCW" or "CW")
