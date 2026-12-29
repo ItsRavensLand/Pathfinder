@@ -39,21 +39,23 @@ local tinsert = tinsert
 
 local professionKeys = QuestieProfessions.professionKeys
 
-local _townsfolk_texturemap = {
+local _tfObsPath = QuestieLib.AddonPath.."Icons\\Obsidian\\Townsfolk\\"
+
+local _townsfolk_classic = {
     ["Flight Master"] = "Interface\\Minimap\\tracking\\flightmaster",
     ["Meeting Stones"] = QuestieLib.AddonPath.."Icons\\mstone.blp",
     ["Class Trainer"] = "Interface\\Minimap\\tracking\\class",
     ["Stable Master"] = "Interface\\Minimap\\tracking\\stablemaster",
     ["Spirit Healer"] = "Interface\\raidframe\\raid-icon-rez",
-    ["Weapon Master"] = (Questie and Questie.icons and Questie.icons["slay"]) or (QuestieLib.AddonPath.."Icons\\Obsidian\\slay.tga"),
+    ["Weapon Master"] = QuestieLib.AddonPath.."Icons\\slay.blp",
     ["Profession Trainer"] = "Interface\\Minimap\\tracking\\profession",
-    ["Ammo"] = 132382,--select(10, GetItemInfo(2515)) -- sharp arrow
-    ["Bags"] = 133634,--select(10, GetItemInfo(4496)) -- small brown pouch
-    ["Potions"] = 134831,--select(10, GetItemInfo(929)) -- Healing Potion
-    ["Trade Goods"] = 132912,--select(10, GetItemInfo(2321)) -- thread
-    ["Drink"] = 134712,--select(10, GetItemInfo(8766)) -- morning glory dew
-    ["Food"] = 133964,--select(10, GetItemInfo(4540)) -- bread
-    ["Pet Food"] = 132165,--select(3, GetSpellInfo(6991)) -- feed pet
+    ["Ammo"] = "Interface\\Icons\\inv_ammo_arrow_02",
+    ["Bags"] = "Interface\\Icons\\inv_misc_bag_09",
+    ["Potions"] = "Interface\\Icons\\inv_potion_51",
+    ["Trade Goods"] = "Interface\\Icons\\inv_fabric_wool_02",
+    ["Drink"] = "Interface\\Icons\\inv_potion_01",
+    ["Food"] = "Interface\\Icons\\inv_misc_food_11",
+    ["Pet Food"] = "Interface\\Icons\\ability_hunter_beasttraining",
     ["Portal Trainer"] = "Interface\\Minimap\\vehicle-alliancemageportal",
     ["Reagents"] = (function()
         if playerClass == "ROGUE" then
@@ -76,7 +78,61 @@ local _townsfolk_texturemap = {
     [professionKeys.JEWELCRAFTING] = "Interface\\Icons\\inv_misc_gem_01",
     [professionKeys.INSCRIPTION] = "Interface\\Icons\\inv_inscription_tradeskill01",
 }
+
+local _townsfolk_obsidian = {
+    ["Repair"] = _tfObsPath.."repair.tga",
+    ["Flight Master"] = _tfObsPath.."flightmaster.tga",
+    ["Innkeeper"] = _tfObsPath.."innkeeper.tga",
+    ["Meeting Stones"] = _tfObsPath.."meetingstone.tga",
+    ["Auctioneer"] = _tfObsPath.."auctioneer.tga",
+    ["Battlemaster"] = _tfObsPath.."battlemaster.tga",
+    ["Banker"] = _tfObsPath.."banker.tga",
+    ["Spirit Healer"] = _tfObsPath.."spirithealer.tga",
+    ["Class Trainer"] = _tfObsPath.."classtrainer.tga",
+    ["Mailbox"] = _tfObsPath.."mailbox.tga",
+    ["Stable Master"] = _tfObsPath.."stablemaster.tga",
+    ["Weapon Master"] = QuestieLib.AddonPath.."Icons\\Obsidian\\slay.tga",
+    ["Profession Trainer"] = _tfObsPath.."proftrainer.tga",
+    ["Portal Trainer"] = _tfObsPath.."portaltrainer.tga",
+    ["Ammo"] = _tfObsPath.."ammo.tga",
+    ["Bags"] = _tfObsPath.."bags.tga",
+    ["Potions"] = _tfObsPath.."potions.tga",
+    ["Trade Goods"] = _tfObsPath.."tradegoods.tga",
+    ["Drink"] = _tfObsPath.."drink.tga",
+    ["Food"] = _tfObsPath.."food.tga",
+    ["Pet Food"] = _tfObsPath.."petfood.tga",
+    ["Reagents"] = (playerClass == "ROGUE") and (_tfObsPath.."poisons.tga") or (_tfObsPath.."reagents.tga"),
+    [professionKeys.FIRST_AID] = _tfObsPath.."firstaid.tga",
+    [professionKeys.BLACKSMITHING] = _tfObsPath.."blacksmithing.tga",
+    [professionKeys.LEATHERWORKING] = _tfObsPath.."leatherworking.tga",
+    [professionKeys.ALCHEMY] = _tfObsPath.."alchemy.tga",
+    [professionKeys.HERBALISM] = _tfObsPath.."herbalism.tga",
+    [professionKeys.COOKING] = _tfObsPath.."cooking.tga",
+    [professionKeys.MINING] = _tfObsPath.."mining.tga",
+    [professionKeys.TAILORING] = _tfObsPath.."tailoring.tga",
+    [professionKeys.ENGINEERING] = _tfObsPath.."engineering.tga",
+    [professionKeys.ENCHANTING] = _tfObsPath.."enchanting.tga",
+    [professionKeys.FISHING] = _tfObsPath.."fishing.tga",
+    [professionKeys.SKINNING] = _tfObsPath.."skinning.tga",
+    [professionKeys.JEWELCRAFTING] = _tfObsPath.."jewelcrafting.tga",
+    [professionKeys.INSCRIPTION] = _tfObsPath.."inscription.tga",
+}
+
+local _townsfolk_texturemap = {}
+for k, v in pairs(_townsfolk_obsidian) do
+    _townsfolk_texturemap[k] = v
+end
+QuestieMenu.private.townsfolk_classic = _townsfolk_classic
+QuestieMenu.private.townsfolk_obsidian = _townsfolk_obsidian
 QuestieMenu.private.townsfolk_texturemap = _townsfolk_texturemap
+
+local function GetTownsfolkIcon(key)
+    local useObs = not (Questie and Questie.IsObsidianIcons and not Questie:IsObsidianIcons())
+    if useObs and _townsfolk_obsidian[key] then
+        return _townsfolk_obsidian[key]
+    end
+    return _townsfolk_classic[key] or ("Interface\\Minimap\\tracking\\" .. strlower(tostring(key)))
+end
 
 local _spawned = {} -- used to check if we have already spawned an icon for this npc
 
@@ -91,7 +147,7 @@ local function toggle(key, forceRemove) -- /run QuestieLoader:ImportModule("Ques
         return
     end
 
-    local icon = _townsfolk_texturemap[key] or ("Interface\\Minimap\\tracking\\" .. strlower(key))
+    local icon = GetTownsfolkIcon(key)
     if key == "Mailbox" or key == "Meeting Stones" then -- object type townsfolk
         if Questie.db.profile.townsfolkConfig[key] and (not forceRemove) then
             for _, id in pairs(ids) do
@@ -145,7 +201,7 @@ local function toggle(key, forceRemove) -- /run QuestieLoader:ImportModule("Ques
 end
 
 local function build(key)
-    local icon = _townsfolk_texturemap[key] or ("Interface\\Minimap\\tracking\\" .. strlower(key))
+    local icon = GetTownsfolkIcon(key)
 
     return {
         text = l10n(tostring(key)),
@@ -159,7 +215,7 @@ local function build(key)
 end
 
 local function buildLocalized(key, localizedText)
-    local icon = _townsfolk_texturemap[key] or ("Interface\\Minimap\\tracking\\" .. strlower(key))
+    local icon = GetTownsfolkIcon(key)
 
     return {
         text = localizedText,
@@ -170,6 +226,24 @@ local function buildLocalized(key, localizedText)
         isNotRadio=true,
         keepShownOnClick=true
     }
+end
+
+function QuestieMenu:ApplyIconPack(useObsidian)
+    local src = useObsidian and _townsfolk_obsidian or _townsfolk_classic
+    for k in pairs(_townsfolk_texturemap) do
+        _townsfolk_texturemap[k] = nil
+    end
+    for k, v in pairs(src) do
+        _townsfolk_texturemap[k] = v
+    end
+    if Questie and Questie.db and Questie.db.profile and Questie.db.profile.townsfolkConfig and Questie.started then
+        for key, enabled in pairs(Questie.db.profile.townsfolkConfig) do
+            if enabled then
+                toggle(key, true)
+                toggle(key, false)
+            end
+        end
+    end
 end
 
 function QuestieMenu:OnLogin(forceRemove) -- toggle all icons

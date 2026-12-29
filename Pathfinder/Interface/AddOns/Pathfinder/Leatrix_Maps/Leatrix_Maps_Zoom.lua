@@ -72,6 +72,10 @@
 
 	local function pinQuestieWorldMapButton(button)
 		if not button or not WorldMapScrollFrame then return end
+		if _G.PathfinderMapTopBar then
+			button:Hide()
+			return
+		end
 		if button.leaMapsPinning then return end
 		button.leaMapsPinning = true
 
@@ -416,6 +420,10 @@
 			end
 		end
 		if WorldMapFrame.backdrop then
+			if _G.PathfinderMapTopBar then
+				WorldMapFrame.backdrop:Hide()
+				return
+			end
 			WorldMapFrame.backdrop.Point = function() return end
 			WorldMapFrame.backdrop:ClearAllPoints()
 			if WorldMapZoneMinimapDropDown:IsVisible() then

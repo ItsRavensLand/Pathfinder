@@ -317,7 +317,7 @@
 		-- Get player faction
 		local playerFaction = UnitFactionGroup("player")
 
-		-- Hide world map dropdown menus to prevent taint (replaced by the Leatrix menus unless default map without zone menus)
+		-- Hide world map dropdown menus to prevent taint (replaced by our Obsidian Top Bar menus)
 		if customMap or LeaMapsLC["ShowZoneMenu"] == "On" then
 			local menuTempFrame = CreateFrame("FRAME")
 			menuTempFrame:Hide()
@@ -325,6 +325,9 @@
 			if WorldMapZoneDropDown then WorldMapZoneDropDown:SetParent(menuTempFrame) end
 			if WorldMapZoomOutButton then WorldMapZoomOutButton:SetParent(menuTempFrame) end
 			if WorldMapZoneMinimapDropDown then WorldMapZoneMinimapDropDown:SetParent(menuTempFrame) end
+			if WorldMapLevelDropDown then WorldMapLevelDropDown:SetParent(menuTempFrame) end
+			if WorldMapLevelUpButton then WorldMapLevelUpButton:SetParent(menuTempFrame) end
+			if WorldMapLevelDownButton then WorldMapLevelDownButton:SetParent(menuTempFrame) end
 			if WorldMapZoomOutButton then WorldMapZoomOutButton:Hide() end
 		end
 
@@ -415,28 +418,261 @@
 		WorldMapFrame:DisableDrawLayer("ARTWORK")
 		WorldMapFrame:DisableDrawLayer("OVERLAY")
 
-		local mapBorder = WorldMapScrollFrame:CreateTexture(nil, "BACKGROUND")
-		mapBorder:SetPoint("TOPLEFT",     WorldMapScrollFrame, "TOPLEFT",     -5,  5)
-		mapBorder:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT",  5, -5)
-		mapBorder:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
-		mapBorder:SetVertexColor(0, 0, 0, 0.5)
-
-		if WorldMapFrameCloseButton then
-			WorldMapFrameCloseButton:ClearAllPoints()
-			-- UIPanelCloseButton is 32x32 in 3.3.5a; the Classic artwork is smaller
-			WorldMapFrameCloseButton:SetSize(18, 18)
-			WorldMapFrameCloseButton:SetPoint("TOPRIGHT", WorldMapScrollFrame, "TOPRIGHT", 0, 0)
-			WorldMapFrameCloseButton:SetFrameLevel(5000)
-			WorldMapFrameCloseButton.SetPoint = function() end
-		end
-		if WorldMapButton and WorldMapFrameCloseButton then
-			local closeSpacer = CreateFrame("Frame", nil, WorldMapButton)
-			closeSpacer:SetSize(WorldMapFrameCloseButton:GetWidth(), WorldMapFrameCloseButton:GetHeight())
-			closeSpacer:SetPoint("TOPRIGHT", WorldMapButton, "TOPRIGHT", 0, 0)
-			closeSpacer:Show()
-		end
+		-- Hide Blizzard's old close button (replaced by Obsidian close button in PathfinderMapTopBar)
+		PermanentlyHide(WorldMapFrameCloseButton)
 
 		end
+
+		----------------------------------------------------------------------
+		-- Obsidian World Map Shell (Unified Top Bar + Bottom Bar + Border)
+		----------------------------------------------------------------------
+
+		local OBS_WHITE = "Interface\\Buttons\\WHITE8X8"
+		local OBS_MEDIA = "Interface\\AddOns\\" .. ADDON_NAME .. "\\Leatrix_Maps\\textures\\Obsidian\\"
+		local OBS_SHELL_BD = {
+			bgFile   = OBS_WHITE,
+			edgeFile = OBS_WHITE,
+			tile     = false,
+			edgeSize = 1,
+			insets   = { left = 0, right = 0, top = 0, bottom = 0 },
+		}
+
+		local _obsMapFont = nil
+		local function GetObsMapFont()
+			if _obsMapFont then return _obsMapFont end
+			if _G.ElvUI and type(_G.ElvUI) == "table" then
+				local E = _G.ElvUI[1]
+				if E and E.media and E.media.normFont then
+					_obsMapFont = E.media.normFont
+					return _obsMapFont
+				end
+			end
+			local probe = UIParent:CreateFontString(nil, "OVERLAY")
+			if probe:SetFont("Interface\\AddOns\\ElvUI\\Media\\Fonts\\PTSansNarrow.ttf", 12, "") then
+				probe:Hide()
+				_obsMapFont = "Interface\\AddOns\\ElvUI\\Media\\Fonts\\PTSansNarrow.ttf"
+				return _obsMapFont
+			end
+			probe:Hide()
+			_obsMapFont = "Fonts\\ARIALN.TTF"
+			return _obsMapFont
+		end
+
+		local function SetObsMapFont(fs, size)
+			fs:SetFont(GetObsMapFont(), size or 12, "")
+			fs:SetShadowOffset(1, -1)
+			fs:SetShadowColor(0, 0, 0, 0.85)
+		end
+
+		local function GetObsClassRGB()
+			local _, cf = UnitClass("player")
+			if cf == "PRIEST" then
+				if GetTalentTabInfo then
+					local _, _, p1 = GetTalentTabInfo(1)
+					local _, _, p2 = GetTalentTabInfo(2)
+					local _, _, p3 = GetTalentTabInfo(3)
+					if (p3 or 0) > (p1 or 0) and (p3 or 0) > (p2 or 0) then
+						return 0.68, 0.42, 0.98
+					end
+				end
+				return 0.96, 0.76, 0.26
+			end
+			local cc = cf and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cf]
+			if cc then return cc.r, cc.g, cc.b end
+			return 0.28, 0.74, 0.98
+		end
+
+		local MAP_TOP_H = 34
+		local MAP_BOT_H = 30
+
+		local mapTopBar = CreateFrame("Frame", "PathfinderMapTopBar", WorldMapScrollFrame)
+		mapTopBar:SetHeight(MAP_TOP_H)
+		mapTopBar:SetPoint("BOTTOMLEFT", WorldMapScrollFrame, "TOPLEFT", 0, 0)
+		mapTopBar:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "TOPRIGHT", 0, 0)
+		mapTopBar:SetFrameStrata("FULLSCREEN_DIALOG")
+		mapTopBar:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
+		mapTopBar:EnableMouse(true)
+		mapTopBar:SetBackdrop(OBS_SHELL_BD)
+		mapTopBar:SetBackdropColor(0.042, 0.046, 0.062, 0.98)
+		mapTopBar:SetBackdropBorderColor(0.14, 0.15, 0.20, 1)
+
+		local topGrad = mapTopBar:CreateTexture(nil, "BACKGROUND")
+		topGrad:SetPoint("TOPLEFT", 1, -1)
+		topGrad:SetPoint("BOTTOMRIGHT", -1, 1)
+		topGrad:SetTexture(OBS_WHITE)
+		topGrad:SetGradientAlpha("VERTICAL", 0.032, 0.036, 0.050, 0.97, 0.068, 0.074, 0.098, 0.98)
+
+		local topGlow = mapTopBar:CreateTexture(nil, "BORDER")
+		topGlow:SetHeight(24)
+		topGlow:SetPoint("TOPLEFT", 1, -1)
+		topGlow:SetPoint("TOPRIGHT", -1, -1)
+		topGlow:SetTexture(OBS_WHITE)
+		mapTopBar._glow = topGlow
+
+		local topAccent = mapTopBar:CreateTexture(nil, "OVERLAY")
+		topAccent:SetHeight(2)
+		topAccent:SetPoint("TOPLEFT", 0, 0)
+		topAccent:SetPoint("TOPRIGHT", 0, 0)
+		topAccent:SetTexture(OBS_WHITE)
+		mapTopBar._accentLine = topAccent
+
+		-- Drag anywhere on empty Top Bar space to move the unlocked World Map
+		mapTopBar:RegisterForDrag("LeftButton")
+		mapTopBar:SetScript("OnDragStart", function()
+			if LeaMapsLC["UnlockMapFrame"] == "On" and
+			   WORLDMAP_SETTINGS and WORLDMAP_SETTINGS.size == WORLDMAP_WINDOWED_SIZE then
+				WorldMapFrame:StartMoving()
+			end
+		end)
+		mapTopBar:SetScript("OnDragStop", function()
+			WorldMapFrame:StopMovingOrSizing()
+			WorldMapFrame:SetUserPlaced(false)
+			LeaMapsLC["MapPosA"], void, LeaMapsLC["MapPosR"], LeaMapsLC["MapPosX"], LeaMapsLC["MapPosY"] = WorldMapFrame:GetPoint()
+			if WorldMapTitleButton_OnDragStop then WorldMapTitleButton_OnDragStop() end
+		end)
+
+		local mapBottomBar = CreateFrame("Frame", "PathfinderMapBottomBar", WorldMapScrollFrame)
+		mapBottomBar:SetHeight(MAP_BOT_H)
+		mapBottomBar:SetPoint("TOPLEFT", WorldMapScrollFrame, "BOTTOMLEFT", 0, 0)
+		mapBottomBar:SetPoint("TOPRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", 0, 0)
+		mapBottomBar:SetFrameStrata("FULLSCREEN_DIALOG")
+		mapBottomBar:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
+		mapBottomBar:EnableMouse(true)
+		mapBottomBar:SetBackdrop(OBS_SHELL_BD)
+		mapBottomBar:SetBackdropColor(0.038, 0.042, 0.056, 0.98)
+		mapBottomBar:SetBackdropBorderColor(0.14, 0.15, 0.20, 1)
+
+		local botGrad = mapBottomBar:CreateTexture(nil, "BACKGROUND")
+		botGrad:SetPoint("TOPLEFT", 1, -1)
+		botGrad:SetPoint("BOTTOMRIGHT", -1, 1)
+		botGrad:SetTexture(OBS_WHITE)
+		botGrad:SetGradientAlpha("VERTICAL", 0.028, 0.031, 0.044, 0.98, 0.056, 0.062, 0.082, 0.98)
+
+		-- Crisp 2px Obsidian outer shell framing Top Bar + Map Canvas + Bottom Bar as one window
+		local mapOuterShell = WorldMapScrollFrame:CreateTexture(nil, "BACKGROUND")
+		mapOuterShell:SetPoint("TOPLEFT", mapTopBar, "TOPLEFT", -2, 2)
+		mapOuterShell:SetPoint("BOTTOMRIGHT", mapBottomBar, "BOTTOMRIGHT", 2, -2)
+		mapOuterShell:SetTexture(OBS_WHITE)
+		mapOuterShell:SetVertexColor(0.03, 0.035, 0.048, 0.96)
+
+		-- Top Bar Right Utility Cluster: Close (x), Pathfinder Settings (PF), Questie Menu (?)
+		local function MakeTopIconBtn(w, h, hoverR, hoverG, hoverB, hoverA)
+			local b = CreateFrame("Button", nil, mapTopBar)
+			b:SetSize(w, h)
+			b:SetFrameStrata("FULLSCREEN_DIALOG")
+			b:SetFrameLevel(mapTopBar:GetFrameLevel() + 5)
+			local bg = b:CreateTexture(nil, "BACKGROUND")
+			bg:SetAllPoints(b)
+			bg:SetTexture(OBS_WHITE)
+			bg:SetVertexColor(1, 1, 1, 0.04)
+			b._bg = bg
+			local bd = b:CreateTexture(nil, "BORDER")
+			bd:SetPoint("TOPLEFT", -1, 1)
+			bd:SetPoint("BOTTOMRIGHT", 1, -1)
+			bd:SetTexture(OBS_WHITE)
+			bd:SetVertexColor(0.16, 0.18, 0.24, 0.65)
+			b._bd = bd
+			b:SetScript("OnEnter", function(self)
+				self._bg:SetVertexColor(hoverR or 1, hoverG or 1, hoverB or 1, hoverA or 0.14)
+				if self._onEnterExtra then self._onEnterExtra(self) end
+			end)
+			b:SetScript("OnLeave", function(self)
+				self._bg:SetVertexColor(1, 1, 1, 0.04)
+				if self._onLeaveExtra then self._onLeaveExtra(self) end
+			end)
+			return b
+		end
+
+		local obsCloseBtn = MakeTopIconBtn(26, 24, 0.86, 0.22, 0.26, 0.72)
+		obsCloseBtn:SetPoint("RIGHT", mapTopBar, "RIGHT", -6, 0)
+		local closeIco = obsCloseBtn:CreateTexture(nil, "OVERLAY")
+		closeIco:SetSize(13, 13)
+		closeIco:SetPoint("CENTER", 0, 0)
+		closeIco:SetTexture(OBS_MEDIA .. "CloseX.tga")
+		closeIco:SetVertexColor(0.76, 0.80, 0.88, 1)
+		obsCloseBtn._onEnterExtra = function() closeIco:SetVertexColor(1, 1, 1, 1) end
+		obsCloseBtn._onLeaveExtra = function() closeIco:SetVertexColor(0.76, 0.80, 0.88, 1) end
+		obsCloseBtn:SetScript("OnClick", function()
+			if HideUIPanel and WorldMapFrame then
+				HideUIPanel(WorldMapFrame)
+			end
+			if WorldMapFrame and WorldMapFrame:IsShown() then
+				WorldMapFrame:Hide()
+			end
+		end)
+
+		local obsHubBtn = MakeTopIconBtn(34, 24, 0.28, 0.74, 0.98, 0.22)
+		obsHubBtn:SetPoint("RIGHT", obsCloseBtn, "LEFT", -6, 0)
+		local hubFs = obsHubBtn:CreateFontString(nil, "OVERLAY")
+		SetObsMapFont(hubFs, 12)
+		hubFs:SetPoint("CENTER", 0, 0)
+		hubFs:SetText("PF")
+		hubFs:SetTextColor(0.84, 0.88, 0.96)
+		obsHubBtn._onEnterExtra = function(self)
+			hubFs:SetTextColor(1, 1, 1)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+			GameTooltip:ClearLines()
+			GameTooltip:AddLine("Pathfinder Settings", 1, 0.85, 0.2)
+			GameTooltip:AddLine("Left-Click: Open unified Pathfinder Hub (/pf)", 0.75, 0.88, 1)
+			GameTooltip:SetFrameStrata("TOOLTIP")
+			GameTooltip:Show()
+		end
+		obsHubBtn._onLeaveExtra = function()
+			hubFs:SetTextColor(0.84, 0.88, 0.96)
+			GameTooltip:Hide()
+		end
+		obsHubBtn:SetScript("OnClick", function()
+			if _G.PathfinderHub and _G.PathfinderHub.Toggle then
+				_G.PathfinderHub:Toggle()
+			end
+		end)
+
+		local obsQuestieBtn = MakeTopIconBtn(26, 24, 0.95, 0.78, 0.22, 0.22)
+		obsQuestieBtn:SetPoint("RIGHT", obsHubBtn, "LEFT", -6, 0)
+		obsQuestieBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		local qIco = obsQuestieBtn:CreateTexture(nil, "ARTWORK")
+		qIco:SetSize(16, 16)
+		qIco:SetPoint("CENTER", 0, 0)
+		qIco:SetTexture((Questie and Questie.icons and Questie.icons["complete"]) or ("Interface\\AddOns\\" .. ADDON_NAME .. "\\Icons\\Obsidian\\complete.tga"))
+		obsQuestieBtn._ico = qIco
+		obsQuestieBtn._onEnterExtra = function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+			GameTooltip:ClearLines()
+			GameTooltip:AddLine("Questie & Townsfolk Menu", 1, 0.85, 0.2)
+			GameTooltip:AddLine("Left-Click: Townsfolk / Vendors / Trainers", 0.4, 1.0, 0.5)
+			GameTooltip:AddLine("Right-Click: Toggle Questie Map Icons", 0.4, 0.85, 1.0)
+			GameTooltip:SetFrameStrata("TOOLTIP")
+			GameTooltip:Show()
+		end
+		obsQuestieBtn._onLeaveExtra = function() GameTooltip:Hide() end
+		obsQuestieBtn:SetScript("OnClick", function(_, mouseBtn)
+			if mouseBtn == "RightButton" then
+				if Questie and Questie.db and Questie.db.profile and QuestieLoader then
+					Questie.db.profile.enabled = not Questie.db.profile.enabled
+					local ok, QQ = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieQuest")
+					if ok and QQ and QQ.ToggleNotes then QQ:ToggleNotes(Questie.db.profile.enabled) end
+				end
+			else
+				if QuestieLoader then
+					local ok, QM = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieMenu")
+					if ok and QM and QM.Show then QM:Show() end
+				end
+			end
+		end)
+
+		local function RefreshObsMapAccent()
+			local r, g, b = GetObsClassRGB()
+			topAccent:SetVertexColor(r, g, b, 0.95)
+			topGlow:SetGradientAlpha("VERTICAL", r, g, b, 0.0, r, g, b, 0.14)
+			if qIco and Questie and Questie.icons and Questie.icons["complete"] then
+				qIco:SetTexture(Questie.icons["complete"])
+			end
+		end
+		RefreshObsMapAccent()
+		WorldMapFrame:HookScript("OnShow", RefreshObsMapAccent)
+
+		_G.PathfinderMapTopBar = mapTopBar
+		_G.PathfinderMapBottomBar = mapBottomBar
 
 		----------------------------------------------------------------------
 		-- Show objectives
@@ -454,254 +690,410 @@
 		DoShowObjectivesFunc()
 
 		----------------------------------------------------------------------
-		-- Show zone dropdown menu
+		-- Obsidian World Map Navigation Breadcrumb Bar (Continent > Zone > Floor)
 		----------------------------------------------------------------------
 
 		if LeaMapsLC["ShowZoneMenu"] == "On" then
-
-			-- Continent translations
 			L["Eastern Kingdoms"] = POSTMASTER_PIPE_EASTERNKINGDOMS or "Eastern Kingdoms"
 			L["Kalimdor"] = POSTMASTER_PIPE_KALIMDOR or "Kalimdor"
 			L["Outland"] = POSTMASTER_PIPE_OUTLAND or "Outland"
 			L["Northrend"] = POSTMASTER_PIPE_NORTHREND or "Northrend"
 
-
-			local outerFrame = CreateFrame("FRAME", nil, WorldMapFrame)
-			outerFrame:SetSize(360, 20)
-			-- Default map: the menus replace the zone title (as in BCA); placed in LayoutZoneMenus
 			if not customMap and WorldMapFrameTitle then WorldMapFrameTitle:SetAlpha(0) end
-			outerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-			outerFrame:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 10)
-			-- Helper: build zone table for a continent
-			local function BuildContinentTable(continentIndex, continentName, continentMapID)
-				local t, s = {}, {}
+
+			local function BuildContinentZones(continentIndex, continentName)
+				local t = {}
 				local zones = {GetMapZones(continentIndex)}
 				for zi, zoneName in ipairs(zones) do
-					tinsert(t, {zonename = zoneName, continent = continentIndex, zoneindex = zi})
-					tinsert(s, zoneName)
+					tinsert(t, { label = zoneName, continent = continentIndex, zoneindex = zi })
 				end
-				table.sort(s, function(a, b) return a < b end)
-				table.sort(t, function(a, b) return a.zonename < b.zonename end)
-				tinsert(s, 1, continentName)
-				tinsert(t, 1, {zonename = continentName, continent = continentIndex, zoneindex = 0})
-				return t, s
+				table.sort(t, function(a, b) return a.label < b.label end)
+				tinsert(t, 1, { label = continentName .. " (Continent)", shortLabel = continentName, continent = continentIndex, zoneindex = 0 })
+				return t
 			end
 
-			local mapKalimdorTable, mapKalimdorString = BuildContinentTable(1, L["Kalimdor"], 1414)
-			local mapEasternTable, mapEasternString = BuildContinentTable(2, L["Eastern Kingdoms"], 1415)
-			local mapOutlandTable, mapOutlandString = BuildContinentTable(3, L["Outland"], 1945)
-			local mapNorthrendTable, mapNorthrendString = BuildContinentTable(4, L["Northrend"], 113)
+			local zoneTables = {
+				[1] = BuildContinentZones(1, L["Kalimdor"]),
+				[2] = BuildContinentZones(2, L["Eastern Kingdoms"]),
+				[3] = BuildContinentZones(3, L["Outland"]),
+				[4] = BuildContinentZones(4, L["Northrend"]),
+			}
 
-			-- Continent dropdown
-			local mapContinentTable, mapContinentString = {}, {}
-			tinsert(mapContinentString, L["Eastern Kingdoms"])
-			tinsert(mapContinentTable, {zonename = L["Eastern Kingdoms"], continent = 2, zoneindex = 0})
-			tinsert(mapContinentString, L["Kalimdor"])
-			tinsert(mapContinentTable, {zonename = L["Kalimdor"], continent = 1, zoneindex = 0})
-			tinsert(mapContinentString, L["Outland"])
-			tinsert(mapContinentTable, {zonename = L["Outland"], continent = 3, zoneindex = 0})
-			tinsert(mapContinentString, L["Northrend"])
-			tinsert(mapContinentTable, {zonename = L["Northrend"], continent = 4, zoneindex = 0})
+			local continentItems = {
+				{ label = L["Eastern Kingdoms"], continent = 2 },
+				{ label = L["Kalimdor"],         continent = 1 },
+				{ label = L["Outland"],          continent = 3 },
+				{ label = L["Northrend"],        continent = 4 },
+			}
 
-			-- Initialize dropdown state variables
-			LeaMapsLC["ZoneMapNoneMenu"] = 1
-			LeaMapsLC["ZoneMapEasternMenu"] = 1
-			LeaMapsLC["ZoneMapKalimdorMenu"] = 1
-			LeaMapsLC["ZoneMapOutlandMenu"] = 1
-			LeaMapsLC["ZoneMapNorthrendMenu"] = 1
-			LeaMapsLC["ZoneMapContinentMenu"] = 1
+			-- Shared sleek Obsidian glass dropdown popup list (auto 2-column for long zone lists)
+			local dropList = CreateFrame("Frame", "PathfinderMapDropList", mapTopBar)
+			dropList:SetFrameStrata("FULLSCREEN_DIALOG")
+			dropList:SetFrameLevel(mapTopBar:GetFrameLevel() + 40)
+			dropList:EnableMouse(true)
+			dropList:SetClampedToScreen(true)
+			dropList:SetBackdrop(OBS_SHELL_BD)
+			dropList:SetBackdropColor(0.042, 0.046, 0.062, 0.98)
+			dropList:SetBackdropBorderColor(0.18, 0.20, 0.26, 1)
+			dropList:Hide()
 
-			-- Create dropdowns — continent first so zone dds can anchor to its right edge
-			local cond = LeaMapsLC:CreateDropDown("ZoneMapContinentMenu", "", WorldMapFrame, 180, "TOP", -80, -35, mapContinentString, "")
-			cond:ClearAllPoints()
-			cond:SetPoint("TOPLEFT", outerFrame, "TOPLEFT", 0, 0)
+			local dlAccent = dropList:CreateTexture(nil, "OVERLAY")
+			dlAccent:SetHeight(2)
+			dlAccent:SetPoint("TOPLEFT", 0, 0)
+			dlAccent:SetPoint("TOPRIGHT", 0, 0)
+			dlAccent:SetTexture(OBS_WHITE)
+			dropList._accent = dlAccent
 
-			local nodd = LeaMapsLC:CreateDropDown("ZoneMapNoneMenu", "", WorldMapFrame, 180, "TOP", -80, -35, {"---"}, "")
-			nodd:ClearAllPoints()
-			nodd:SetPoint("TOPLEFT", cond, "TOPRIGHT", 0, 0)
-			nodd.btn:Disable()
+			local dropButtons = {}
+			local activeDropOwner = nil
 
-			local ekdd = LeaMapsLC:CreateDropDown("ZoneMapEasternMenu", "", WorldMapFrame, 180, "TOP", -80, -35, mapEasternString, "")
-			ekdd:ClearAllPoints()
-			ekdd:SetPoint("TOPLEFT", cond, "TOPRIGHT", 0, 0)
-
-			local kmdd = LeaMapsLC:CreateDropDown("ZoneMapKalimdorMenu", "", WorldMapFrame, 180, "TOP", -80, -35, mapKalimdorString, "")
-			kmdd:ClearAllPoints()
-			kmdd:SetPoint("TOPLEFT", cond, "TOPRIGHT", 0, 0)
-
-			local otdd = LeaMapsLC:CreateDropDown("ZoneMapOutlandMenu", "", WorldMapFrame, 180, "TOP", -80, -35, mapOutlandString, "")
-			otdd:ClearAllPoints()
-			otdd:SetPoint("TOPLEFT", cond, "TOPRIGHT", 0, 0)
-
-			local nrdd = LeaMapsLC:CreateDropDown("ZoneMapNorthrendMenu", "", WorldMapFrame, 180, "TOP", -80, -35, mapNorthrendString, "")
-			nrdd:ClearAllPoints()
-			nrdd:SetPoint("TOPLEFT", cond, "TOPRIGHT", 0, 0)
-
-			-- Place the menus for the current map size; re-run on resize since Blizzard re-anchors the level dropdown
-			local zoneMenus = {nodd, ekdd, kmdd, otdd, nrdd, cond}
-			local _ddLevel = outerFrame:GetFrameLevel() + 1
-			local function LayoutZoneMenus()
-				local large = not customMap and WORLDMAP_SETTINGS.size ~= WORLDMAP_WINDOWED_SIZE
-				local ddScale = customMap and 0.6 or large and 1.0 or 0.8
-				outerFrame:ClearAllPoints()
-				if customMap then
-					-- Flush with the top-left corner of mapBorder (5 units outside the scroll frame)
-					outerFrame:SetPoint("TOPLEFT", WorldMapScrollFrame, "TOPLEFT", -3, 15)
-				elseif large then
-					-- Width of continent + zone menu, so the pair is centred
-					outerFrame:SetWidth(360 * ddScale)
-					outerFrame:SetPoint("TOP", WorldMapScrollFrame, "TOP", 0, 51)
-				else
-					outerFrame:SetPoint("TOPLEFT", WorldMapScrollFrame, "TOPLEFT", -7, 37)
+			local function CloseDropList()
+				dropList:Hide()
+				if activeDropOwner and activeDropOwner._setOpen then
+					activeDropOwner:_setOpen(false)
 				end
-				outerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-				-- Lift all zone dropdowns above WorldMapButton (child that eats clicks)
-				for _, _dd in ipairs(zoneMenus) do
-					_dd:SetScale(ddScale)
-					_dd:SetFrameStrata("FULLSCREEN_DIALOG")
-					_dd:SetFrameLevel(_ddLevel)
-				end
-				-- Place WorldMapLevelDropDown (Dalaran/dungeon floors) on the same row
-				if WorldMapLevelDropDown then
-					WorldMapLevelDropDown:ClearAllPoints()
-					WorldMapLevelDropDown:SetPoint("TOPLEFT", ekdd, "TOPRIGHT", -10, -18)
-					WorldMapLevelDropDown:SetScale(ddScale)
-					WorldMapLevelDropDown:SetFrameStrata("FULLSCREEN_DIALOG")
-					WorldMapLevelDropDown:SetFrameLevel(_ddLevel)
-				end
-			end
-			LayoutZoneMenus()
-			hooksecurefunc("WorldMap_ToggleSizeUp", LayoutZoneMenus)
-			hooksecurefunc("WorldMap_ToggleSizeDown", LayoutZoneMenus)
-
-			-- Navigate when zone dropdown selection changes
-			local function NavZone(tbl, k)
-				local entry = tbl[k]
-				if entry then
-					SetMapZoom(entry.continent, entry.zoneindex)
-				end
+				activeDropOwner = nil
 			end
 
-			LeaMapsCB["ListFrameZoneMapEasternMenu"]:HookScript("OnHide", function(self)
-				if not self._userSelected then return end
-				self._userSelected = false
-				NavZone(mapEasternTable, LeaMapsLC["ZoneMapEasternMenu"])
-			end)
-			LeaMapsCB["ListFrameZoneMapKalimdorMenu"]:HookScript("OnHide", function(self)
-				if not self._userSelected then return end
-				self._userSelected = false
-				NavZone(mapKalimdorTable, LeaMapsLC["ZoneMapKalimdorMenu"])
-			end)
-			LeaMapsCB["ListFrameZoneMapOutlandMenu"]:HookScript("OnHide", function(self)
-				if not self._userSelected then return end
-				self._userSelected = false
-				NavZone(mapOutlandTable, LeaMapsLC["ZoneMapOutlandMenu"])
-			end)
-			LeaMapsCB["ListFrameZoneMapNorthrendMenu"]:HookScript("OnHide", function(self)
-				if not self._userSelected then return end
-				self._userSelected = false
-				NavZone(mapNorthrendTable, LeaMapsLC["ZoneMapNorthrendMenu"])
-			end)
-
-			-- Continent dropdown selects zone sub-dropdown
-			LeaMapsCB["ListFrameZoneMapContinentMenu"]:HookScript("OnHide", function(self)
-				if not self._userSelected then return end
-				self._userSelected = false
-				ekdd:Hide(); kmdd:Hide(); otdd:Hide(); nrdd:Hide(); nodd:Hide()
-				local sel = LeaMapsLC["ZoneMapContinentMenu"]
-				if sel == 1 then
-					ekdd:Show()
-					NavZone(mapEasternTable, LeaMapsLC["ZoneMapEasternMenu"])
-				elseif sel == 2 then
-					kmdd:Show()
-					NavZone(mapKalimdorTable, LeaMapsLC["ZoneMapKalimdorMenu"])
-				elseif sel == 3 then
-					otdd:Show()
-					NavZone(mapOutlandTable, LeaMapsLC["ZoneMapOutlandMenu"])
-				elseif sel == 4 then
-					nrdd:Show()
-					NavZone(mapNorthrendTable, LeaMapsLC["ZoneMapNorthrendMenu"])
+			local function OpenDropList(ownerBtn, items, selectedIdx, onSelect)
+				if dropList:IsShown() and activeDropOwner == ownerBtn then
+					CloseDropList()
+					return
 				end
+				CloseDropList()
+				if not items or #items == 0 then return end
+
+				activeDropOwner = ownerBtn
+				if ownerBtn._setOpen then ownerBtn:_setOpen(true) end
+
+				local r, g, b = GetObsClassRGB()
+				dlAccent:SetVertexColor(r, g, b, 0.95)
+
+				local count = #items
+				local cols = (count > 16) and 2 or 1
+				local rows = math.ceil(count / cols)
+				local colW = (cols == 2) and 196 or math.max(ownerBtn:GetWidth(), 184)
+				local rowH = 22
+				local padX, padY = 6, 8
+
+				for i = 1, count do
+					local item = items[i]
+					local btn = dropButtons[i]
+					if not btn then
+						btn = CreateFrame("Button", nil, dropList)
+						btn:SetFrameStrata("FULLSCREEN_DIALOG")
+						local bg = btn:CreateTexture(nil, "BACKGROUND")
+						bg:SetAllPoints(btn)
+						bg:SetTexture(OBS_WHITE)
+						bg:SetVertexColor(1, 1, 1, 0)
+						btn._bg = bg
+
+						local bar = btn:CreateTexture(nil, "ARTWORK")
+						bar:SetSize(3, 12)
+						bar:SetPoint("LEFT", 4, 0)
+						bar:SetTexture(OBS_WHITE)
+						bar:Hide()
+						btn._bar = bar
+
+						local fs = btn:CreateFontString(nil, "OVERLAY")
+						SetObsMapFont(fs, 12)
+						fs:SetPoint("LEFT", 12, 0)
+						fs:SetPoint("RIGHT", -6, 0)
+						fs:SetJustifyH("LEFT")
+						fs:SetWordWrap(false)
+						btn._fs = fs
+
+						btn:SetScript("OnEnter", function(self)
+							local cr, cg, cb = GetObsClassRGB()
+							self._bg:SetVertexColor(cr, cg, cb, 0.20)
+							self._fs:SetTextColor(1, 1, 1)
+						end)
+						btn:SetScript("OnLeave", function(self)
+							if self._selected then
+								local cr, cg, cb = GetObsClassRGB()
+								self._bg:SetVertexColor(cr, cg, cb, 0.10)
+								self._fs:SetTextColor(1, 1, 1)
+							else
+								self._bg:SetVertexColor(1, 1, 1, 0)
+								self._fs:SetTextColor(0.80, 0.84, 0.90)
+							end
+						end)
+						dropButtons[i] = btn
+					end
+
+					local col = math.floor((i - 1) / rows)
+					local row = (i - 1) % rows
+					btn:SetSize(colW - 4, rowH)
+					btn:SetFrameLevel(dropList:GetFrameLevel() + 2)
+					btn:ClearAllPoints()
+					btn:SetPoint("TOPLEFT", dropList, "TOPLEFT", padX + col * colW, -(padY + row * rowH))
+
+					btn._fs:SetText(item.label or "")
+					btn._selected = (i == selectedIdx)
+					if btn._selected then
+						btn._bg:SetVertexColor(r, g, b, 0.10)
+						btn._bar:SetVertexColor(r, g, b, 0.95)
+						btn._bar:Show()
+						btn._fs:SetTextColor(1, 1, 1)
+					else
+						btn._bg:SetVertexColor(1, 1, 1, 0)
+						btn._bar:Hide()
+						btn._fs:SetTextColor(0.80, 0.84, 0.90)
+					end
+
+					local capturedIdx, capturedItem = i, item
+					btn:SetScript("OnClick", function()
+						CloseDropList()
+						onSelect(capturedIdx, capturedItem)
+					end)
+					btn:Show()
+				end
+
+				for i = count + 1, #dropButtons do
+					dropButtons[i]:Hide()
+				end
+
+				dropList:SetSize(padX * 2 + cols * colW, padY * 2 + rows * rowH)
+				dropList:ClearAllPoints()
+				dropList:SetPoint("TOPLEFT", ownerBtn, "BOTTOMLEFT", 0, -4)
+				dropList:SetFrameLevel(mapTopBar:GetFrameLevel() + 40)
+				dropList:Show()
+			end
+
+			local function MakeNavPill(width)
+				local b = CreateFrame("Button", nil, mapTopBar)
+				b:SetSize(width, 24)
+				b:SetFrameStrata("FULLSCREEN_DIALOG")
+				b:SetFrameLevel(mapTopBar:GetFrameLevel() + 5)
+				b:SetBackdrop(OBS_SHELL_BD)
+				b:SetBackdropColor(1, 1, 1, 0.04)
+				b:SetBackdropBorderColor(0.18, 0.20, 0.26, 0.85)
+
+				local ul = b:CreateTexture(nil, "OVERLAY")
+				ul:SetHeight(2)
+				ul:SetPoint("BOTTOMLEFT", 1, 0)
+				ul:SetPoint("BOTTOMRIGHT", -1, 0)
+				ul:SetTexture(OBS_WHITE)
+				ul:Hide()
+				b._ul = ul
+
+				local chev = b:CreateTexture(nil, "OVERLAY")
+				chev:SetSize(12, 12)
+				chev:SetPoint("RIGHT", -7, 0)
+				chev:SetTexture(OBS_MEDIA .. "ChevronDown.tga")
+				chev:SetVertexColor(0.60, 0.65, 0.76, 1)
+				b._chev = chev
+
+				local fs = b:CreateFontString(nil, "OVERLAY")
+				SetObsMapFont(fs, 12.5)
+				fs:SetPoint("LEFT", 10, 0)
+				fs:SetPoint("RIGHT", chev, "LEFT", -6, 0)
+				fs:SetJustifyH("LEFT")
+				fs:SetWordWrap(false)
+				fs:SetTextColor(0.92, 0.95, 0.99)
+				b._fs = fs
+
+				function b:_setOpen(open)
+					self._open = open
+					local r, g, bc = GetObsClassRGB()
+					if open then
+						self:SetBackdropColor(r, g, bc, 0.16)
+						self:SetBackdropBorderColor(r, g, bc, 0.85)
+						self._ul:SetVertexColor(r, g, bc, 0.95)
+						self._ul:Show()
+						self._chev:SetVertexColor(1, 1, 1, 1)
+					else
+						self:SetBackdropColor(1, 1, 1, 0.04)
+						self:SetBackdropBorderColor(0.18, 0.20, 0.26, 0.85)
+						self._ul:Hide()
+						self._chev:SetVertexColor(0.60, 0.65, 0.76, 1)
+					end
+				end
+
+				b:SetScript("OnEnter", function(self)
+					if not self._open then
+						local r, g, bc = GetObsClassRGB()
+						self:SetBackdropColor(1, 1, 1, 0.09)
+						self:SetBackdropBorderColor(r, g, bc, 0.55)
+						self._chev:SetVertexColor(0.92, 0.95, 1, 1)
+					end
+				end)
+				b:SetScript("OnLeave", function(self)
+					if not self._open then
+						self:SetBackdropColor(1, 1, 1, 0.04)
+						self:SetBackdropBorderColor(0.18, 0.20, 0.26, 0.85)
+						self._chev:SetVertexColor(0.60, 0.65, 0.76, 1)
+					end
+				end)
+				return b
+			end
+
+			local function MakeSep(anchorTo)
+				local sep = mapTopBar:CreateFontString(nil, "OVERLAY")
+				SetObsMapFont(sep, 13)
+				sep:SetPoint("LEFT", anchorTo, "RIGHT", 6, 0)
+				sep:SetText("/")
+				sep:SetTextColor(0.34, 0.38, 0.48)
+				return sep
+			end
+
+			local contPill = MakeNavPill(168)
+			contPill:SetPoint("LEFT", mapTopBar, "LEFT", 8, 0)
+
+			local sep1 = MakeSep(contPill)
+			local zonePill = MakeNavPill(218)
+			zonePill:SetPoint("LEFT", sep1, "RIGHT", 6, 0)
+
+			local sep2 = MakeSep(zonePill)
+			local floorPill = MakeNavPill(190)
+			floorPill:SetPoint("LEFT", sep2, "RIGHT", 6, 0)
+
+			-- Quick "My Zone" Crosshair button right after the active breadcrumb
+			local myZoneBtn = MakeTopIconBtn(24, 24, 0.28, 0.88, 0.55, 0.24)
+			local mzIco = myZoneBtn:CreateTexture(nil, "OVERLAY")
+			mzIco:SetSize(14, 14)
+			mzIco:SetPoint("CENTER", 0, 0)
+			mzIco:SetTexture(OBS_MEDIA .. "Crosshair.tga")
+			mzIco:SetVertexColor(0.72, 0.78, 0.88, 1)
+			myZoneBtn._onEnterExtra = function(self)
+				mzIco:SetVertexColor(0.45, 0.98, 0.68, 1)
+				GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+				GameTooltip:ClearLines()
+				GameTooltip:AddLine("Center on My Zone", 1, 0.85, 0.2)
+				GameTooltip:AddLine("Click to jump back to your current location", 0.75, 0.88, 1)
+				GameTooltip:SetFrameStrata("TOOLTIP")
+				GameTooltip:Show()
+			end
+			myZoneBtn._onLeaveExtra = function()
+				mzIco:SetVertexColor(0.72, 0.78, 0.88, 1)
+				GameTooltip:Hide()
+			end
+			myZoneBtn:SetScript("OnClick", function()
+				CloseDropList()
+				SetMapToCurrentZone()
 			end)
 
-			-- Synchronise dropdown display with current map
-			local function SetMapControls()
-				ekdd:Hide(); kmdd:Hide(); otdd:Hide(); nodd:Hide(); nrdd:Hide(); cond:Hide()
-				LeaMapsCB["ListFrameZoneMapEasternMenu"]:Hide()
-				LeaMapsCB["ListFrameZoneMapKalimdorMenu"]:Hide()
-				LeaMapsCB["ListFrameZoneMapOutlandMenu"]:Hide()
-				LeaMapsCB["ListFrameZoneMapNorthrendMenu"]:Hide()
-				LeaMapsCB["ListFrameZoneMapContinentMenu"]:Hide()
-				LeaMapsCB["ListFrameZoneMapNoneMenu"]:Hide()
+			local curContIdx = 4
+			local curZoneList = zoneTables[4]
+			local curZoneIdx = 1
+			local curFloorItems = {}
+			local curFloorIdx = 1
 
-				local curCont = GetCurrentMapContinent()
-				local curZone = GetCurrentMapZone()
+			local function BuildFloorList()
+				local items = {}
+				local numLevels = GetNumDungeonMapLevels and GetNumDungeonMapLevels() or 0
+				if numLevels <= 0 then return items, 0 end
+				local mapname = strupper(GetMapInfo() or "")
+				local usesTerrain = DungeonUsesTerrainMap and DungeonUsesTerrainMap()
+				for i = 1, numLevels do
+					local fn = usesTerrain and (i - 1) or i
+					local fname = _G["DUNGEON_FLOOR_" .. mapname .. fn] or format(FLOOR_NUMBER or "Floor %d", i)
+					tinsert(items, { label = fname, level = i })
+				end
+				return items, (GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 1)
+			end
 
-				local function matchCont(tbl, dd, contSel)
-					for k, v in ipairs(tbl) do
-						if v.continent == curCont and v.zoneindex == curZone then
-							LeaMapsLC[dd] = k
-							return true
+			local function SyncNavBreadcrumbs()
+				CloseDropList()
+				local curCont = GetCurrentMapContinent and GetCurrentMapContinent() or 0
+				local curZone = GetCurrentMapZone and GetCurrentMapZone() or 0
+
+				-- Match continent
+				curContIdx = nil
+				for i, ci in ipairs(continentItems) do
+					if ci.continent == curCont then
+						curContIdx = i
+						contPill._fs:SetText(ci.label)
+						break
+					end
+				end
+				if not curContIdx then
+					if curCont == 0 then
+						contPill._fs:SetText("Azeroth")
+					elseif curCont == -1 then
+						contPill._fs:SetText("Cosmic")
+					else
+						contPill._fs:SetText("World")
+					end
+				end
+
+				-- Match zone
+				curZoneList = zoneTables[curCont]
+				curZoneIdx = 1
+				if curZoneList then
+					local matched = false
+					for i, zi in ipairs(curZoneList) do
+						if zi.continent == curCont and zi.zoneindex == curZone then
+							curZoneIdx = i
+							zonePill._fs:SetText(zi.shortLabel or zi.label)
+							matched = true
+							break
 						end
 					end
-					return false
-				end
-
-				-- curCont is the API index (1 = Kalimdor), menu index 1 is Eastern Kingdoms
-				if curCont == 2 then
-					matchCont(mapEasternTable, "ZoneMapEasternMenu", 1)
-					ekdd:Show()
-					LeaMapsLC["ZoneMapContinentMenu"] = 1; cond:Show()
-				elseif curCont == 1 then
-					matchCont(mapKalimdorTable, "ZoneMapKalimdorMenu", 2)
-					kmdd:Show()
-					LeaMapsLC["ZoneMapContinentMenu"] = 2; cond:Show()
-				elseif curCont == 3 then
-					matchCont(mapOutlandTable, "ZoneMapOutlandMenu", 3)
-					otdd:Show()
-					LeaMapsLC["ZoneMapContinentMenu"] = 3; cond:Show()
-				elseif curCont == 4 then
-					matchCont(mapNorthrendTable, "ZoneMapNorthrendMenu", 4)
-					nrdd:Show()
-					LeaMapsLC["ZoneMapContinentMenu"] = 4; cond:Show()
-				else
-					nodd:Show()
-					LeaMapsLC["ZoneMapContinentMenu"] = 1; cond:Show()
-				end
-			end
-
-			-- Hook WORLD_MAP_UPDATE event and OnShow
-			local mapUpdateFrame = CreateFrame("FRAME")
-			mapUpdateFrame:RegisterEvent("WORLD_MAP_UPDATE")
-			mapUpdateFrame:SetScript("OnEvent", SetMapControls)
-			WorldMapFrame:HookScript("OnShow", SetMapControls)
-
-			-- ElvUI: skin the custom zone dropdowns
-			if LeaMapsLC.ElvUI then
-				local E = LeaMapsLC.ElvUI
-				if E.private and E.private.skins and E.private.skins.blizzard and
-				   E.private.skins.blizzard.enable and E.private.skins.blizzard.worldmap then
-					local S = E:GetModule("Skins")
-					if S then
-						S:HandleDropDownBox(cond)
-						S:HandleDropDownBox(ekdd)
-						S:HandleDropDownBox(kmdd)
-						S:HandleDropDownBox(otdd)
-						S:HandleDropDownBox(nrdd)
-						S:HandleDropDownBox(nodd)
+					if not matched then
+						local mapName = GetMapInfo and GetMapInfo()
+						zonePill._fs:SetText(mapName and mapName ~= "" and mapName or "---")
 					end
+					zonePill:Enable()
+					zonePill:SetAlpha(1)
+				else
+					zonePill._fs:SetText("---")
+					zonePill:Disable()
+					zonePill:SetAlpha(0.45)
+				end
+
+				-- Match dungeon / city floors (Dalaran, ICC, Naxx, etc.)
+				curFloorItems, curFloorIdx = BuildFloorList()
+				myZoneBtn:ClearAllPoints()
+				if #curFloorItems > 0 then
+					local activeFloor = curFloorItems[curFloorIdx] or curFloorItems[1]
+					floorPill._fs:SetText(activeFloor.label)
+					sep2:Show()
+					floorPill:Show()
+					myZoneBtn:SetPoint("LEFT", floorPill, "RIGHT", 8, 0)
+				else
+					sep2:Hide()
+					floorPill:Hide()
+					myZoneBtn:SetPoint("LEFT", zonePill, "RIGHT", 8, 0)
 				end
 			end
 
-		end
+			contPill:SetScript("OnClick", function(self)
+				OpenDropList(self, continentItems, curContIdx, function(_, item)
+					if item and item.continent then
+						SetMapZoom(item.continent, 0)
+					end
+				end)
+			end)
 
-		-- Top-left inside the map unless the zone menu row already holds it
-		if WorldMapLevelDropDown and LeaMapsLC["ShowZoneMenu"] ~= "On" then
-			WorldMapLevelDropDown:ClearAllPoints()
-			WorldMapLevelDropDown:SetPoint("TOPLEFT", WorldMapScrollFrame, "TOPLEFT", -10, -4)
-			WorldMapLevelDropDown:SetScale(0.85)
-			WorldMapLevelDropDown:SetFrameStrata("FULLSCREEN_DIALOG")
-			WorldMapLevelDropDown:SetFrameLevel((WorldMapButton:GetFrameLevel() or 0) + 10)
+			zonePill:SetScript("OnClick", function(self)
+				if not curZoneList then return end
+				OpenDropList(self, curZoneList, curZoneIdx, function(_, item)
+					if item then
+						SetMapZoom(item.continent, item.zoneindex)
+					end
+				end)
+			end)
+
+			floorPill:SetScript("OnClick", function(self)
+				if #curFloorItems == 0 then return end
+				OpenDropList(self, curFloorItems, curFloorIdx, function(_, item)
+					if item and item.level and SetDungeonMapLevel then
+						SetDungeonMapLevel(item.level)
+						SyncNavBreadcrumbs()
+					end
+				end)
+			end)
+
+			local navEventFrame = CreateFrame("FRAME")
+			navEventFrame:RegisterEvent("WORLD_MAP_UPDATE")
+			navEventFrame:SetScript("OnEvent", SyncNavBreadcrumbs)
+			WorldMapFrame:HookScript("OnShow", SyncNavBreadcrumbs)
+			WorldMapFrame:HookScript("OnHide", CloseDropList)
+			if WorldMapLevelDropDown_Update then
+				hooksecurefunc("WorldMapLevelDropDown_Update", SyncNavBreadcrumbs)
+			end
+			SyncNavBreadcrumbs()
 		end
 
 		----------------------------------------------------------------------
@@ -948,29 +1340,49 @@
 		end
 
 		----------------------------------------------------------------------
-		-- Show coordinates (no reload required)
+		-- Obsidian Bottom Bar Coordinates Readout (Cursor | Player)
 		----------------------------------------------------------------------
 
 		do
-			-- Cursor coordinates frame
-			local cCursor = CreateFrame("Frame", nil, WorldMapFrame)
-			cCursor:SetPoint("BOTTOMLEFT", 73, 7)
-			cCursor:SetSize(200, 16)
-			cCursor.x = cCursor:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-			cCursor.x:SetJustifyH("LEFT")
-			cCursor.x:SetAllPoints()
-			cCursor.x:SetText(L["Cursor"] .. ": 88.8, 88.8")
-			cCursor:SetWidth(cCursor.x:GetStringWidth() + 30)
+			local coordWrap = CreateFrame("Frame", "PathfinderMapCoords", mapBottomBar)
+			coordWrap:SetSize(336, 22)
+			coordWrap:SetPoint("CENTER", mapBottomBar, "CENTER", 0, 0)
+			coordWrap:SetFrameStrata("FULLSCREEN_DIALOG")
+			coordWrap:SetFrameLevel(mapBottomBar:GetFrameLevel() + 4)
 
-			-- Player coordinates frame
-			local cPlayer = CreateFrame("Frame", nil, WorldMapFrame)
-			cPlayer:SetPoint("BOTTOMRIGHT", -46, 7)
-			cPlayer:SetSize(200, 16)
-			cPlayer.x = cPlayer:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-			cPlayer.x:SetJustifyH("LEFT")
-			cPlayer.x:SetAllPoints()
-			cPlayer.x:SetText(L["Player"] .. ": 88.8, 88.8")
-			cPlayer:SetWidth(cPlayer.x:GetStringWidth() + 30)
+			local curLbl = coordWrap:CreateFontString(nil, "OVERLAY")
+			SetObsMapFont(curLbl, 10.5)
+			curLbl:SetPoint("LEFT", coordWrap, "LEFT", 6, 0)
+			curLbl:SetTextColor(0.46, 0.51, 0.60)
+			curLbl:SetText("CURSOR")
+
+			local curVal = coordWrap:CreateFontString(nil, "OVERLAY")
+			SetObsMapFont(curVal, 12.5)
+			curVal:SetPoint("LEFT", curLbl, "RIGHT", 6, 0)
+			curVal:SetWidth(94)
+			curVal:SetJustifyH("LEFT")
+			curVal:SetTextColor(0.92, 0.95, 0.99)
+			curVal:SetText("--.-, --.-")
+
+			local div = coordWrap:CreateTexture(nil, "ARTWORK")
+			div:SetSize(1, 13)
+			div:SetPoint("CENTER", coordWrap, "CENTER", 0, 0)
+			div:SetTexture(OBS_WHITE)
+			div:SetVertexColor(1, 1, 1, 0.14)
+
+			local plrLbl = coordWrap:CreateFontString(nil, "OVERLAY")
+			SetObsMapFont(plrLbl, 10.5)
+			plrLbl:SetPoint("LEFT", div, "RIGHT", 14, 0)
+			plrLbl:SetTextColor(0.46, 0.51, 0.60)
+			plrLbl:SetText("PLAYER")
+
+			local plrVal = coordWrap:CreateFontString(nil, "OVERLAY")
+			SetObsMapFont(plrVal, 12.5)
+			plrVal:SetPoint("LEFT", plrLbl, "RIGHT", 6, 0)
+			plrVal:SetWidth(94)
+			plrVal:SetJustifyH("LEFT")
+			plrVal:SetTextColor(0.48, 0.93, 0.66)
+			plrVal:SetText("--.-, --.-")
 
 			local cPlayerTime = -1
 
@@ -989,9 +1401,8 @@
 
 			local lastCursorRx, lastCursorRy, lastPx, lastPy
 
-			cPlayer:SetScript("OnUpdate", function(self, elapsed)
-				if cPlayerTime > 0.1 or cPlayerTime == -1 then
-					-- Cursor coordinates
+			coordWrap:SetScript("OnUpdate", function(self, elapsed)
+				if cPlayerTime > 0.08 or cPlayerTime == -1 then
 					if MouseIsOver(WorldMapDetailFrame) then
 						local rx, ry = GetMapCursorPosition()
 						if rx and ry and rx >= 0 and rx <= 1 and ry >= 0 and ry <= 1 then
@@ -999,35 +1410,34 @@
 							local cy = floor(ry * 1000 + 0.5) / 10
 							if cx ~= lastCursorRx or cy ~= lastCursorRy then
 								lastCursorRx, lastCursorRy = cx, cy
-								cCursor.x:SetFormattedText("%s: %.1f, %.1f", L["Cursor"], cx, cy)
+								curVal:SetFormattedText("%.1f, %.1f", cx, cy)
 							end
 						else
 							if lastCursorRx then
 								lastCursorRx, lastCursorRy = nil, nil
-								cCursor.x:SetFormattedText("%s:", L["Cursor"])
+								curVal:SetText("--.-, --.-")
 							end
 						end
 					else
 						if lastCursorRx then
 							lastCursorRx, lastCursorRy = nil, nil
-							cCursor.x:SetFormattedText("%s:", L["Cursor"])
+							curVal:SetText("--.-, --.-")
 						end
 					end
 				end
 				if cPlayerTime > 0.2 or cPlayerTime == -1 then
-					-- Player coordinates
 					local px, py = GetPlayerMapPosition("player")
 					if px and py and (px ~= 0 or py ~= 0) then
 						local nx = floor(px * 1000 + 0.5) / 10
 						local ny = floor(py * 1000 + 0.5) / 10
 						if nx ~= lastPx or ny ~= lastPy then
 							lastPx, lastPy = nx, ny
-							cPlayer.x:SetFormattedText("%s: %.1f, %.1f", L["Player"], nx, ny)
+							plrVal:SetFormattedText("%.1f, %.1f", nx, ny)
 						end
 					else
 						if lastPx then
 							lastPx, lastPy = nil, nil
-							cPlayer.x:SetFormattedText("%s:", L["Player"])
+							plrVal:SetText("--.-, --.-")
 						end
 					end
 					cPlayerTime = 0
@@ -1037,52 +1447,14 @@
 
 			local function SetupCoords()
 				if LeaMapsLC["ShowCoords"] == "On" then
-					cCursor:Show(); cPlayer:Show()
+					coordWrap:Show()
 				else
-					cCursor:Hide(); cPlayer:Hide()
+					coordWrap:Hide()
 				end
 			end
 
 			LeaMapsCB["ShowCoords"]:HookScript("OnClick", SetupCoords)
 			SetupCoords()
-
-			-- Dark bar at the bottom of the map canvas housing the coords (matches TBC Classic)
-			local cFrame = CreateFrame("FRAME", nil, WorldMapScrollFrame)
-			cFrame:SetPoint("BOTTOMLEFT",  WorldMapScrollFrame, "BOTTOMLEFT",  0, 0)
-			cFrame:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", 0, 0)
-			-- BCA insets, +2 for the 3.3.5a font
-			cFrame:SetHeight(17)
-			cFrame.t = cFrame:CreateTexture(nil, "BACKGROUND")
-			cFrame.t:SetAllPoints()
-			cFrame.t:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
-			cFrame.t:SetVertexColor(0, 0, 0, 0.5)
-			if not customMap then
-				-- In Blizzard's footer below the map
-				cFrame.t:Hide()
-				cFrame:SetParent(WorldMapFrame)
-				cFrame:ClearAllPoints()
-				cFrame:SetPoint("TOPLEFT", WorldMapScrollFrame, "BOTTOMLEFT", 0, -4)
-				cFrame:SetPoint("TOPRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", 0, -4)
-			end
-
-			-- Inset matches TBC Classic, which keeps the coords well clear of the corners
-			cCursor:SetParent(cFrame)
-			cCursor:ClearAllPoints()
-			cCursor:SetPoint("BOTTOMLEFT", cFrame, "BOTTOMLEFT", 102, 2)
-
-			cPlayer:SetParent(cFrame)
-			cPlayer:ClearAllPoints()
-			cPlayer:SetPoint("BOTTOMRIGHT", cFrame, "BOTTOMRIGHT", -82, 2)
-
-			local function SetupCoordsBar()
-				if LeaMapsLC["ShowCoords"] == "On" then
-					cFrame:Show()
-				else
-					cFrame:Hide()
-				end
-			end
-			LeaMapsCB["ShowCoords"]:HookScript("OnClick", SetupCoordsBar)
-			SetupCoordsBar()
 		end
 
 		----------------------------------------------------------------------
@@ -1168,9 +1540,9 @@
 			local sl, sr, st, sb = WorldMapScrollFrame:GetLeft(), WorldMapScrollFrame:GetRight(), WorldMapScrollFrame:GetTop(), WorldMapScrollFrame:GetBottom()
 			if not fl or not sl then return end
 			local k = WorldMapScrollFrame:GetEffectiveScale() / WorldMapFrame:GetEffectiveScale()
-			local m, mb = 0, 0
-			if LeaMapsLC["UnlockMapFrame"] == "On" then m, mb = 25, 5 end
-			WorldMapFrame:SetHitRectInsets((sl - m) * k - fl, fr - (sr + m) * k, ft - (st + m) * k, (sb - mb) * k - fb)
+			local m, mt, mb = 0, 36, 32
+			if LeaMapsLC["UnlockMapFrame"] == "On" then m, mt, mb = 18, 42, 36 end
+			WorldMapFrame:SetHitRectInsets((sl - m) * k - fl, fr - (sr + m) * k, ft - (st + mt) * k, (sb - mb) * k - fb)
 		end
 		LeaMapsCB["UnlockMapFrame"]:HookScript("OnClick", SetMapHitRect)
 
@@ -2225,29 +2597,28 @@
 				return math.sqrt(x * x + y * y)
 			end
 
-			-- Handle frame (visible grip icon)
-			local scaleHandle = CreateFrame("Frame", nil, WorldMapFrame)
-			-- 20 like BCA at our map scale
-			scaleHandle:SetSize(20 * WORLDMAP_WINDOWED_SIZE, 20 * WORLDMAP_WINDOWED_SIZE)
-			scaleHandle:SetAlpha(0.5)
-			scaleHandle:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", 0, 0)
-			scaleHandle:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 15)
+			-- Minimal Obsidian Resize Grip tucked into bottom-right of PathfinderMapBottomBar
+			local scaleHandle = CreateFrame("Frame", nil, mapBottomBar)
+			scaleHandle:SetSize(16, 16)
+			scaleHandle:SetPoint("BOTTOMRIGHT", mapBottomBar, "BOTTOMRIGHT", -2, 2)
+			scaleHandle:SetFrameStrata("FULLSCREEN_DIALOG")
+			scaleHandle:SetFrameLevel(mapBottomBar:GetFrameLevel() + 10)
 
 			local scaleHandleTex = scaleHandle:CreateTexture(nil, "OVERLAY")
 			scaleHandleTex:SetAllPoints()
-			scaleHandleTex:SetTexture([[Interface\Buttons\UI-AutoCastableOverlay]])
-			scaleHandleTex:SetTexCoord(0.619, 0.760, 0.612, 0.762)
-			scaleHandleTex:SetDesaturated(true)
+			scaleHandleTex:SetTexture(OBS_MEDIA .. "ResizeGrip.tga")
+			scaleHandleTex:SetVertexColor(0.55, 0.60, 0.72, 0.70)
 
 			-- Mouse-capture frame (sits on top of handle, expands to UIParent during drag)
-			local scaleMouse = CreateFrame("Frame", nil, WorldMapFrame)
-			scaleMouse:SetFrameLevel(WorldMapFrame:GetFrameLevel() + 20)
+			local scaleMouse = CreateFrame("Frame", nil, mapBottomBar)
+			scaleMouse:SetFrameStrata("FULLSCREEN_DIALOG")
+			scaleMouse:SetFrameLevel(mapBottomBar:GetFrameLevel() + 15)
 			scaleMouse:SetAllPoints(scaleHandle)
 			scaleMouse:EnableMouse(true)
-			scaleMouse:SetHitRectInsets(-20 * WORLDMAP_WINDOWED_SIZE, 0, -20 * WORLDMAP_WINDOWED_SIZE, 0)
+			scaleMouse:SetHitRectInsets(-4, 0, -4, 0)
 
-			scaleMouse:SetScript("OnEnter", function() scaleHandleTex:SetDesaturated(false) end)
-			scaleMouse:SetScript("OnLeave", function() scaleHandleTex:SetDesaturated(true)  end)
+			scaleMouse:SetScript("OnEnter", function() scaleHandleTex:SetVertexColor(1, 1, 1, 1) end)
+			scaleMouse:SetScript("OnLeave", function() scaleHandleTex:SetVertexColor(0.55, 0.60, 0.72, 0.70) end)
 
 			scaleMouse:SetScript("OnMouseDown", function(frame)
 				mapLeft          = WorldMapFrame:GetLeft()

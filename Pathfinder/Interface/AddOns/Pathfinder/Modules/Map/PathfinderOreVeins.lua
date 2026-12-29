@@ -19,7 +19,7 @@ local tinsert, tremove = table.insert, table.remove
 local HBD_REF_WORLD   = "PathfinderOreWorld"
 local HBD_REF_MINIMAP = "PathfinderOreMinimap"
 local HBD_SHOW_CURRENT = -1
-local PICKAXE_ICON     = "Interface\\Icons\\Trade_Mining"
+local PICKAXE_ICON     = "Interface\\AddOns\\Pathfinder\\Icons\\Obsidian\\Townsfolk\\mining.tga"
 local ORE_ICON_DIR     = "Interface\\AddOns\\Pathfinder\\Icons\\Ores\\"
 local ORE_RING_ICON    = "Interface\\AddOns\\Pathfinder\\Icons\\ore_ring.tga"
 local ORE_HEX_ICON     = "Interface\\AddOns\\Pathfinder\\Icons\\ore_hex.tga"
@@ -1165,18 +1165,32 @@ end
 
 local function PositionMapToggleButton()
 	if not mapToggleBtn or not WorldMapScrollFrame then return end
-	mapToggleBtn:SetParent(WorldMapScrollFrame)
-	mapToggleBtn:ClearAllPoints()
-	mapToggleBtn:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", -6, 6)
-	mapToggleBtn:SetFrameStrata("FULLSCREEN_DIALOG")
-	mapToggleBtn:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 100)
+	local botBar = _G.PathfinderMapBottomBar
+	if botBar then
+		mapToggleBtn:SetParent(botBar)
+		mapToggleBtn:ClearAllPoints()
+		mapToggleBtn:SetPoint("RIGHT", botBar, "RIGHT", -22, 0)
+		mapToggleBtn:SetFrameStrata("FULLSCREEN_DIALOG")
+		mapToggleBtn:SetFrameLevel(botBar:GetFrameLevel() + 6)
+	else
+		mapToggleBtn:SetParent(WorldMapScrollFrame)
+		mapToggleBtn:ClearAllPoints()
+		mapToggleBtn:SetPoint("BOTTOMRIGHT", WorldMapScrollFrame, "BOTTOMRIGHT", -6, 6)
+		mapToggleBtn:SetFrameStrata("FULLSCREEN_DIALOG")
+		mapToggleBtn:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 100)
+	end
 
 	if oreMenuFrame then
-		oreMenuFrame:SetParent(WorldMapScrollFrame)
+		local menuParent = botBar or WorldMapScrollFrame
+		oreMenuFrame:SetParent(menuParent)
 		oreMenuFrame:ClearAllPoints()
-		oreMenuFrame:SetPoint("BOTTOMRIGHT", mapToggleBtn, "TOPRIGHT", 0, 4)
+		if botBar then
+			oreMenuFrame:SetPoint("BOTTOMRIGHT", botBar, "TOPRIGHT", -6, 4)
+		else
+			oreMenuFrame:SetPoint("BOTTOMRIGHT", mapToggleBtn, "TOPRIGHT", 0, 4)
+		end
 		oreMenuFrame:SetFrameStrata("FULLSCREEN_DIALOG")
-		oreMenuFrame:SetFrameLevel((WorldMapScrollFrame:GetFrameLevel() or 10) + 120)
+		oreMenuFrame:SetFrameLevel((menuParent:GetFrameLevel() or 10) + 30)
 		SyncOreMenuLevels()
 	end
 end
@@ -1186,43 +1200,57 @@ function PathfinderOreVeins:UpdateMapButton()
 	local cfg = GetConfig()
 	local on = cfg and cfg.enabled
 	if on then
-		mapToggleBtn:SetBackdropBorderColor(0.95, 0.78, 0.22, 1)
-		mapToggleBtn:SetBackdropColor(0.16, 0.13, 0.05, 0.95)
+		mapToggleBtn:SetBackdropBorderColor(0.28, 0.78, 0.48, 0.85)
+		mapToggleBtn:SetBackdropColor(0.08, 0.24, 0.14, 0.52)
+		if mapToggleBtn.dot then mapToggleBtn.dot:SetVertexColor(0.28, 0.94, 0.52, 1) end
 		mapToggleBtn.icon:SetDesaturated(false)
 		mapToggleBtn.icon:SetAlpha(1.0)
 		if lastWorldPinCount > 0 then
-			mapToggleBtn.lbl:SetText(format("Ores (%d)", lastWorldPinCount))
+			mapToggleBtn.lbl:SetText(format("Ores · %d", lastWorldPinCount))
 		else
 			mapToggleBtn.lbl:SetText("Ores")
 		end
-		mapToggleBtn.lbl:SetTextColor(1.0, 0.88, 0.38)
+		mapToggleBtn.lbl:SetTextColor(0.92, 0.98, 0.94)
 	else
-		mapToggleBtn:SetBackdropBorderColor(0.30, 0.33, 0.38, 0.9)
-		mapToggleBtn:SetBackdropColor(0.07, 0.08, 0.10, 0.90)
+		mapToggleBtn:SetBackdropBorderColor(0.20, 0.22, 0.28, 0.85)
+		mapToggleBtn:SetBackdropColor(1, 1, 1, 0.04)
+		if mapToggleBtn.dot then mapToggleBtn.dot:SetVertexColor(0.46, 0.50, 0.58, 1) end
 		mapToggleBtn.icon:SetDesaturated(true)
-		mapToggleBtn.icon:SetAlpha(0.65)
+		mapToggleBtn.icon:SetAlpha(0.55)
 		mapToggleBtn.lbl:SetText("Ores")
-		mapToggleBtn.lbl:SetTextColor(0.62, 0.65, 0.70)
+		mapToggleBtn.lbl:SetTextColor(0.58, 0.62, 0.70)
 	end
+	local w = (mapToggleBtn.lbl:GetStringWidth() or 32) + 42
+	if w < 82 then w = 82 end
+	mapToggleBtn:SetWidth(w)
 end
 
 local function CreateMapToggleButton()
 	if mapToggleBtn or not WorldMapScrollFrame then return end
 
-	local btn = CreateFrame("Button", "PathfinderOreToggleButton", WorldMapScrollFrame)
-	btn:SetSize(82, 24)
+	local parent = _G.PathfinderMapBottomBar or WorldMapScrollFrame
+	local btn = CreateFrame("Button", "PathfinderOreToggleButton", parent)
+	btn:SetSize(88, 22)
 	btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	StyleObsidian(btn, 0.08, 0.09, 0.11, 0.92, 0.30, 0.33, 0.38)
+	StyleObsidian(btn, 0.06, 0.07, 0.09, 0.95, 0.20, 0.22, 0.28)
+
+	local dot = btn:CreateTexture(nil, "ARTWORK")
+	dot:SetSize(5, 5)
+	dot:SetPoint("LEFT", btn, "LEFT", 7, 0)
+	dot:SetTexture("Interface\\Buttons\\WHITE8X8")
+	btn.dot = dot
 
 	local icon = btn:CreateTexture(nil, "ARTWORK")
-	icon:SetSize(16, 16)
-	icon:SetPoint("LEFT", btn, "LEFT", 4, 0)
+	icon:SetSize(15, 15)
+	icon:SetPoint("LEFT", dot, "RIGHT", 5, 0)
 	icon:SetTexture(PICKAXE_ICON)
-	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon:SetTexCoord(0, 1, 0, 1)
 	btn.icon = icon
 
 	local lbl = btn:CreateFontString(nil, "OVERLAY")
-	lbl:SetFont(FONT_PATH, 10, "OUTLINE")
+	lbl:SetFont(FONT_PATH, 11.5, "")
+	lbl:SetShadowOffset(1, -1)
+	lbl:SetShadowColor(0, 0, 0, 0.85)
 	lbl:SetPoint("LEFT", icon, "RIGHT", 5, 0)
 	lbl:SetText("Ores")
 	btn.lbl = lbl

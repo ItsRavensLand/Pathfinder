@@ -447,6 +447,12 @@ function Questie:SetIcons()
     if _G.LeaMapsLC and _G.LeaMapsLC.ApplyIconPack then
         _G.LeaMapsLC.ApplyIconPack(useObs)
     end
+    if QuestieLoader and QuestieLoader.ImportModule then
+        local ok, QM = pcall(QuestieLoader.ImportModule, QuestieLoader, "QuestieMenu")
+        if ok and QM and QM.ApplyIconPack then
+            QM:ApplyIconPack(useObs)
+        end
+    end
 
     Questie.usedIcons[Questie.ICON_TYPE_SLAY] = Questie.db.profile.ICON_SLAY or Questie.icons["slay"]
     Questie.usedIcons[Questie.ICON_TYPE_LOOT] = Questie.db.profile.ICON_LOOT or Questie.icons["loot"]

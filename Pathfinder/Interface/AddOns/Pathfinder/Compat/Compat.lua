@@ -1854,8 +1854,12 @@ function QuestieCompat:ADDON_LOADED(event, addon)
         end
     end
 
+    local tfClassic = QuestieMenu.private.townsfolk_classic or QuestieMenu.private.townsfolk_texturemap
     for name, path in pairs(townsfolk_texturemap) do
-        QuestieMenu.private.townsfolk_texturemap[name] = path
+        tfClassic[name] = path
+    end
+    if QuestieMenu.ApplyIconPack then
+        QuestieMenu:ApplyIconPack(not (Questie and Questie.IsObsidianIcons and not Questie:IsObsidianIcons()))
     end
 	
 	local DISABLED_MODULES = {

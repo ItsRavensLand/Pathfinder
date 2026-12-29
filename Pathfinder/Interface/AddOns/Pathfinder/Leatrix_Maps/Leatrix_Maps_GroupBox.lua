@@ -7,12 +7,34 @@
 ----------------------------------------------------------------------
 
 local ADDON_NAME = ...
-local ICON_TEXTURE = "Interface\\AddOns\\" .. (ADDON_NAME or "Pathfinder") .. "\\Leatrix_Maps\\Leatrix_Maps_Icon"
+local PIP_TEXTURE = "Interface\\AddOns\\" .. (ADDON_NAME or "Pathfinder") .. "\\Leatrix_Maps\\textures\\Obsidian\\GroupPip.tga"
+local WHITE_TEX   = "Interface\\Buttons\\WHITE8X8"
 
-local MAX_COLS = 5
-local ICON_SIZE = 20
-local ICON_GAP = 1
-local PAD = 3
+local MAX_COLS_RAID = 10
+local PIP_SIZE      = 17
+local PIP_GAP       = 4
+local POP_PAD       = 6
+
+local _hudFont = nil
+local function GetHUDFont()
+    if _hudFont then return _hudFont end
+    if _G.ElvUI and type(_G.ElvUI) == "table" then
+        local E = _G.ElvUI[1]
+        if E and E.media and E.media.normFont then
+            _hudFont = E.media.normFont
+            return _hudFont
+        end
+    end
+    local probe = UIParent:CreateFontString(nil, "OVERLAY")
+    if probe:SetFont("Interface\\AddOns\\ElvUI\\Media\\Fonts\\PTSansNarrow.ttf", 11, "") then
+        probe:Hide()
+        _hudFont = "Interface\\AddOns\\ElvUI\\Media\\Fonts\\PTSansNarrow.ttf"
+        return _hudFont
+    end
+    probe:Hide()
+    _hudFont = "Fonts\\ARIALN.TTF"
+    return _hudFont
+end
 
 local zoneNameToMap = nil
 
@@ -234,32 +256,45 @@ local function HideMemberTooltip()
     if GameTooltip then GameTooltip:Hide() end
 end
 
-local box = nil
+local strip = nil        -- Inline bar strip inside PathfinderMapBottomBar (Party 1-5 + Raid toggle pill)
+local raidPop = nil      -- Floating Obsidian grid above bottom bar for Raids (6-40)
+local raidPill = nil     -- Compact "RAID · 25" toggle pill inside bottom bar
+local tagFS = nil
+local raidExpanded = true
 local buttons = {}
 
 local function GetOrCreateButton(index)
     local btn = buttons[index]
     if btn then return btn end
 
-    btn = CreateFrame("Button", nil, box)
-    btn:SetSize(ICON_SIZE, ICON_SIZE)
+    btn = CreateFrame("Button", nil, strip)
+    btn:SetSize(PIP_SIZE, PIP_SIZE)
     btn:EnableMouse(true)
     btn:RegisterForClicks("LeftButtonUp")
     btn:SetFrameStrata("FULLSCREEN_DIALOG")
-    btn:SetFrameLevel(box:GetFrameLevel() + 2)
 
-    -- Pure Leatrix Maps class-colored circle icon (exact same texture as map teammate dots)
+    -- Crisp beveled Obsidian class gem pip
     local tex = btn:CreateTexture(nil, "ARTWORK")
     tex:SetAllPoints()
-    tex:SetTexture(ICON_TEXTURE)
+    tex:SetTexture(PIP_TEXTURE)
     btn.tex = tex
 
+    -- Subtle soft outer highlight ring on hover
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", -2, 2)
     hl:SetPoint("BOTTOMRIGHT", 2, -2)
-    hl:SetTexture(ICON_TEXTURE)
+    hl:SetTexture(PIP_TEXTURE)
     hl:SetBlendMode("ADD")
-    hl:SetVertexColor(1, 1, 1, 0.45)
+    hl:SetVertexColor(1, 1, 1, 0.40)
+
+    -- Tiny white corner dot marking yourself
+    local selfRing = btn:CreateTexture(nil, "OVERLAY")
+    selfRing:SetSize(4, 4)
+    selfRing:SetPoint("CENTER", 0, 0)
+    selfRing:SetTexture(PIP_TEXTURE)
+    selfRing:SetVertexColor(1, 1, 1, 0.95)
+    selfRing:Hide()
+    btn.selfRing = selfRing
 
     btn:SetScript("OnEnter", ShowMemberTooltip)
     btn:SetScript("OnLeave", HideMemberTooltip)
@@ -272,95 +307,194 @@ local function GetOrCreateButton(index)
 end
 
 local function UpdateGroupBox()
-    if not box then return end
+    if not strip then return end
     if not WorldMapFrame or not WorldMapFrame:IsShown() then
-        box:Hide()
+        strip:Hide()
+        if raidPop then raidPop:Hide() end
         return
+    end
+
+    -- Re-anchor into PathfinderMapBottomBar once Leatrix finishes initializing it
+    local botBar = _G.PathfinderMapBottomBar
+    if botBar and strip:GetParent() ~= botBar then
+        strip:SetParent(botBar)
+        strip:ClearAllPoints()
+        strip:SetPoint("LEFT", botBar, "LEFT", 10, 0)
+        strip:SetFrameStrata("FULLSCREEN_DIALOG")
+        strip:SetFrameLevel(botBar:GetFrameLevel() + 6)
+        if raidPop then
+            raidPop:SetParent(botBar)
+            raidPop:ClearAllPoints()
+            raidPop:SetPoint("BOTTOMLEFT", botBar, "TOPLEFT", 6, 4)
+            raidPop:SetFrameStrata("FULLSCREEN_DIALOG")
+            raidPop:SetFrameLevel(botBar:GetFrameLevel() + 25)
+        end
     end
 
     local members, groupType = CollectGroupMembers()
     local count = #members
 
     if count == 0 then
-        box:Hide()
+        strip:Hide()
+        if raidPop then raidPop:Hide() end
         return
     end
 
-    local cols = count < MAX_COLS and count or MAX_COLS
-    local rows = math.ceil(count / MAX_COLS)
+    local baseLevel = (botBar and botBar:GetFrameLevel() or 120) + 6
+    strip:SetFrameStrata("FULLSCREEN_DIALOG")
+    strip:SetFrameLevel(baseLevel)
 
-    for i = 1, count do
-        local m = members[i]
-        local btn = GetOrCreateButton(i)
-        btn.memberData = m
+    if count <= 5 then
+        -- Inline sleek party strip right inside PathfinderMapBottomBar (zero map overlap!)
+        if raidPill then raidPill:Hide() end
+        if raidPop then raidPop:Hide() end
+        if tagFS then
+            tagFS:SetText("PARTY")
+            tagFS:Show()
+        end
 
-        local col = (i - 1) % MAX_COLS
-        local row = math.floor((i - 1) / MAX_COLS)
+        local startX = 44
+        for i = 1, count do
+            local m = members[i]
+            local btn = GetOrCreateButton(i)
+            btn.memberData = m
+            btn:SetParent(strip)
+            btn:SetFrameStrata("FULLSCREEN_DIALOG")
+            btn:SetFrameLevel(baseLevel + 2)
+            btn:ClearAllPoints()
+            btn:SetPoint("LEFT", strip, "LEFT", startX + (i - 1) * (PIP_SIZE + PIP_GAP), 0)
 
-        btn:ClearAllPoints()
-        btn:SetPoint("TOPLEFT", box, "TOPLEFT",
-            PAD + col * (ICON_SIZE + ICON_GAP),
-            -(PAD + row * (ICON_SIZE + ICON_GAP)))
+            local color = (m.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.classFile]) or { r = 0.8, g = 0.8, b = 0.8 }
+            local alpha = (m.online and not m.isDead) and 1.0 or 0.35
+            btn.tex:SetVertexColor(color.r, color.g, color.b, alpha)
+            if btn.selfRing then
+                if m.isSelf then btn.selfRing:Show() else btn.selfRing:Hide() end
+            end
+            btn:Show()
+        end
+        strip:SetSize(startX + count * (PIP_SIZE + PIP_GAP) + 6, 24)
+        strip:Show()
+    else
+        -- Raid mode (6-40): compact inline RAID pill + clean floating 10-col Obsidian popover above bar
+        if tagFS then tagFS:Hide() end
+        if raidPill then
+            raidPill._fs:SetText("RAID · " .. count)
+            raidPill:Show()
+        end
+        strip:SetSize(84, 24)
+        strip:Show()
 
-        local color = (m.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.classFile]) or { r = 0.8, g = 0.8, b = 0.8 }
-        local alpha = (m.online and not m.isDead) and 1.0 or 0.35
-        btn.tex:SetVertexColor(color.r, color.g, color.b, alpha)
-        btn:Show()
+        local cols = count < MAX_COLS_RAID and count or MAX_COLS_RAID
+        local rows = math.ceil(count / MAX_COLS_RAID)
+        local popLevel = (botBar and botBar:GetFrameLevel() or 120) + 25
+        raidPop:SetFrameStrata("FULLSCREEN_DIALOG")
+        raidPop:SetFrameLevel(popLevel)
+
+        for i = 1, count do
+            local m = members[i]
+            local btn = GetOrCreateButton(i)
+            btn.memberData = m
+            btn:SetParent(raidPop)
+            btn:SetFrameStrata("FULLSCREEN_DIALOG")
+            btn:SetFrameLevel(popLevel + 2)
+
+            local col = (i - 1) % MAX_COLS_RAID
+            local row = math.floor((i - 1) / MAX_COLS_RAID)
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", raidPop, "TOPLEFT",
+                POP_PAD + col * (PIP_SIZE + PIP_GAP),
+                -(POP_PAD + row * (PIP_SIZE + PIP_GAP)))
+
+            local color = (m.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.classFile]) or { r = 0.8, g = 0.8, b = 0.8 }
+            local alpha = (m.online and not m.isDead) and 1.0 or 0.35
+            btn.tex:SetVertexColor(color.r, color.g, color.b, alpha)
+            if btn.selfRing then
+                if m.isSelf then btn.selfRing:Show() else btn.selfRing:Hide() end
+            end
+            btn:Show()
+        end
+
+        raidPop:SetSize(
+            POP_PAD * 2 + cols * PIP_SIZE + (cols - 1) * PIP_GAP,
+            POP_PAD * 2 + rows * PIP_SIZE + (rows - 1) * PIP_GAP
+        )
+        if raidExpanded then
+            raidPop:Show()
+        else
+            raidPop:Hide()
+        end
     end
 
     for i = count + 1, #buttons do
         buttons[i].memberData = nil
         buttons[i]:Hide()
     end
-
-    local width = PAD * 2 + cols * ICON_SIZE + (cols - 1) * ICON_GAP
-    local height = PAD * 2 + rows * ICON_SIZE + (rows - 1) * ICON_GAP
-    box:SetSize(width, height)
-
-    -- Keep box and buttons lifted above WorldMapButton (which eats mouse events)
-    local baseLevel = math.max(
-        (WorldMapButton and WorldMapButton:GetFrameLevel() or 0),
-        (WorldMapFrame and WorldMapFrame:GetFrameLevel() or 0),
-        (WorldMapScrollFrame and WorldMapScrollFrame:GetFrameLevel() or 0)
-    ) + 100
-    box:SetFrameStrata("FULLSCREEN_DIALOG")
-    box:SetFrameLevel(baseLevel)
-    for i = 1, count do
-        if buttons[i] then
-            buttons[i]:SetFrameStrata("FULLSCREEN_DIALOG")
-            buttons[i]:SetFrameLevel(baseLevel + 2)
-        end
-    end
-    box:Show()
 end
 
 local function InitGroupBox()
-    if box then return end
-    local parent = WorldMapFrame or WorldMapScrollFrame
-    if not parent then return end
-    local anchor = WorldMapScrollFrame or WorldMapFrame
+    if strip then return end
+    local host = _G.PathfinderMapBottomBar or WorldMapScrollFrame or WorldMapFrame
+    if not host then return end
 
-    box = CreateFrame("Frame", "PathfinderGroupBox", parent)
-    box:SetFrameStrata("FULLSCREEN_DIALOG")
-    box:SetFrameLevel((WorldMapButton and WorldMapButton:GetFrameLevel() or 10) + 100)
-    box:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 4, 4)
-    box:EnableMouse(true)
-    box:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        tile = false,
-        edgeSize = 1,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    strip = CreateFrame("Frame", "PathfinderGroupBox", host)
+    strip:SetSize(160, 24)
+    strip:SetFrameStrata("FULLSCREEN_DIALOG")
+    strip:SetFrameLevel((host:GetFrameLevel() or 10) + 6)
+    if _G.PathfinderMapBottomBar then
+        strip:SetPoint("LEFT", host, "LEFT", 10, 0)
+    else
+        strip:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 6, 4)
+    end
+    strip:Hide()
+
+    tagFS = strip:CreateFontString(nil, "OVERLAY")
+    tagFS:SetFont(GetHUDFont(), 10.5, "")
+    tagFS:SetShadowOffset(1, -1)
+    tagFS:SetShadowColor(0, 0, 0, 0.85)
+    tagFS:SetPoint("LEFT", strip, "LEFT", 0, 0)
+    tagFS:SetTextColor(0.46, 0.51, 0.60)
+    tagFS:SetText("PARTY")
+
+    raidPill = CreateFrame("Button", nil, strip)
+    raidPill:SetSize(78, 20)
+    raidPill:SetPoint("LEFT", strip, "LEFT", 0, 0)
+    raidPill:SetBackdrop({
+        bgFile = WHITE_TEX, edgeFile = WHITE_TEX, tile = false, edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
     })
-    box:SetBackdropColor(0.06, 0.06, 0.08, 0.82)
-    box:SetBackdropBorderColor(0.28, 0.28, 0.34, 0.9)
+    raidPill:SetBackdropColor(1, 1, 1, 0.05)
+    raidPill:SetBackdropBorderColor(0.20, 0.22, 0.28, 0.9)
+    local rfs = raidPill:CreateFontString(nil, "OVERLAY")
+    rfs:SetFont(GetHUDFont(), 11, "")
+    rfs:SetShadowOffset(1, -1)
+    rfs:SetPoint("CENTER", 0, 0)
+    rfs:SetTextColor(0.86, 0.90, 0.96)
+    raidPill._fs = rfs
+    raidPill:SetScript("OnClick", function()
+        raidExpanded = not raidExpanded
+        UpdateGroupBox()
+    end)
+    raidPill:SetScript("OnEnter", function(self) self:SetBackdropColor(1, 1, 1, 0.12) end)
+    raidPill:SetScript("OnLeave", function(self) self:SetBackdropColor(1, 1, 1, 0.05) end)
+    raidPill:Hide()
 
-    box:Hide()
+    raidPop = CreateFrame("Frame", "PathfinderRaidPopover", host)
+    raidPop:SetFrameStrata("FULLSCREEN_DIALOG")
+    raidPop:SetFrameLevel((host:GetFrameLevel() or 10) + 25)
+    raidPop:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 6, 4)
+    raidPop:EnableMouse(true)
+    raidPop:SetBackdrop({
+        bgFile = WHITE_TEX, edgeFile = WHITE_TEX, tile = false, edgeSize = 1,
+        insets = { left = 0, right = 0, top = 0, bottom = 0 },
+    })
+    raidPop:SetBackdropColor(0.042, 0.046, 0.062, 0.96)
+    raidPop:SetBackdropBorderColor(0.18, 0.20, 0.26, 1)
+    raidPop:Hide()
 
-    -- WotLK 3.3.5a lacks UNIT_CONNECTION; poll 5-man party connection changes every 2s only while box is visible
+    -- WotLK 3.3.5a lacks UNIT_CONNECTION; poll 5-man party connection changes every 2s only while visible
     local connPollElapsed = 0
     local lastPartyConnMask = -1
-    box:SetScript("OnUpdate", function(_, elapsed)
+    strip:SetScript("OnUpdate", function(_, elapsed)
         connPollElapsed = connPollElapsed + elapsed
         if connPollElapsed < 2.0 then return end
         connPollElapsed = 0
@@ -381,7 +515,8 @@ local function InitGroupBox()
     if WorldMapFrame then
         WorldMapFrame:HookScript("OnShow", UpdateGroupBox)
         WorldMapFrame:HookScript("OnHide", function()
-            if box then box:Hide() end
+            if strip then strip:Hide() end
+            if raidPop then raidPop:Hide() end
             HideMemberTooltip()
         end)
     end
@@ -400,7 +535,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
             return
         end
     end
-    if box and WorldMapFrame and WorldMapFrame:IsShown() then
+    if strip and WorldMapFrame and WorldMapFrame:IsShown() then
         UpdateGroupBox()
     end
 end)
